@@ -62,6 +62,7 @@ O RabbitMQ acrescenta `x-death` quando a mensagem passa pelas filas de retry. Os
 | `INVALID_MEDIA` | ffprobe não reconhece o arquivo como vídeo | não, falha na hora |
 | `TOO_LONG` | duração acima do limite (padrão 30 min) | não, falha na hora |
 | `TOO_LARGE` | tamanho acima do limite (padrão 2 GB), se escapar da checagem da API | não, falha na hora |
+| `SOURCE_NOT_FOUND` | o vídeo original não existe mais no S3 (apagado ou expirado pelo lifecycle) | não, falha na hora |
 | `FFMPEG_ERROR` | ffmpeg terminou com erro durante a extração | sim, até 3 tentativas |
 | `STORAGE_ERROR` | falha ao ler ou gravar no S3 | sim, até 3 tentativas |
 

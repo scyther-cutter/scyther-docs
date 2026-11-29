@@ -38,7 +38,7 @@
     "errorCode": {
       "description": "Ver a tabela de códigos de erro no README dos contratos.",
       "type": "string",
-      "enum": ["INVALID_MEDIA", "TOO_LONG", "TOO_LARGE", "FFMPEG_ERROR", "STORAGE_ERROR"]
+      "enum": ["INVALID_MEDIA", "TOO_LONG", "TOO_LARGE", "SOURCE_NOT_FOUND", "FFMPEG_ERROR", "STORAGE_ERROR"]
     }
   }
 }

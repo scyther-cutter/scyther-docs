@@ -4,7 +4,7 @@ status: accepted
 
 # Quorum queues, retry por filas de espera e DLQ
 
-Todas as filas do RabbitMQ são quorum queues duráveis, ligadas à exchange topic `scyther.events` (nomes no padrão da ADR 0015 da Fase 4). O consumo usa ack manual, feito só depois de o resultado (`evt.video.completed` ou `evt.video.failed`) ser publicado com confirm. Assim, se um pod do worker morrer, a mensagem volta para a fila. Falhas recuperáveis são reenviadas com backoff por filas de espera com TTL (`*.retry.5s`, `*.retry.30s`, `*.retry.2m`), que fazem dead-letter de volta para a fila principal. Depois de 3 tentativas, a mensagem vai para `*.dlq`. Erros não recuperáveis (`INVALID_MEDIA`, `TOO_LONG`) viram `evt.video.failed` na hora, sem retry.
+Todas as filas do RabbitMQ são quorum queues duráveis, ligadas à exchange topic `scyther.events` (nomes no padrão da ADR 0015 da Fase 4). O consumo usa ack manual, feito só depois de o resultado (`evt.video.completed` ou `evt.video.failed`) ser publicado com confirm. Assim, se um pod do worker morrer, a mensagem volta para a fila. Falhas recuperáveis são reenviadas com backoff por filas de espera com TTL (`*.retry.5s` depois da 1ª tentativa, `*.retry.30s` depois da 2ª), que fazem dead-letter de volta para a fila principal. Depois de 3 tentativas, a mensagem vai para `*.dlq`. Erros não recuperáveis (`INVALID_MEDIA`, `TOO_LONG`, `TOO_LARGE`, `SOURCE_NOT_FOUND`) viram `evt.video.failed` na hora, sem retry.
 
 ## Alternativas consideradas
 
