@@ -158,7 +158,7 @@ Mesmo padrão de nomes da ADR 0015 do Bunzina:
   - `scyther-worker.process` ← `cmd.video.process`
   - `scyther-api.inbox` ← `evt.video.*`
   - `scyther-notifier.inbox` ← `evt.video.completed`, `evt.video.failed`
-- **Retry com backoff**: filas de espera `*.retry.5s`, `*.retry.30s`, `*.retry.2m` (TTL +
+- **Retry com backoff**: filas de espera `*.retry.5s` e `*.retry.30s` (TTL +
   dead-letter de volta à fila principal). Após 3 tentativas → `*.dlq`. Erros
   não-recuperáveis (`INVALID_MEDIA`, `TOO_LONG`) vão direto para `evt.video.failed` sem retry.
 - O worker só emite `evt.video.failed` quando a falha é definitiva (não-recuperável ou última

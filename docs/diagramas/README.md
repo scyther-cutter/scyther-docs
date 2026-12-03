@@ -426,7 +426,9 @@ Adaptadores de entrada: `ElysiaRoutes` (REST + SSE) chama os casos de uso de usu
 
 ## 6. Worker Go
 
-Hexagonal leve: `domain`, `ports`, `adapters`, `cmd/worker`.
+Hexagonal leve: `domain`, `app`, `ports`, `adapters`, `cmd/worker`. O caso de uso publica os
+eventos de negócio e devolve um `Outcome`; o `AmqpConsumer` decide o destino da mensagem
+(ack, fila de espera ou DLQ), que é detalhe do RabbitMQ e não passa por porta.
 
 ![Worker Go](img/06-worker-go.png)
 
@@ -444,13 +446,16 @@ classDiagram
             +FrameFormat FrameFormat
             +string OriginalFilename
             +int Attempt
+            +ZipKey() string
+            +ThumbnailKey() string
         }
         class Limits {
             +int64 MaxSizeBytes
             +Duration MaxDuration
-            +float64 MinFPS
-            +float64 MaxFPS
-            +Validate(cmd, info) error
+            +int MaxAttempts
+            +CheckSize(size) error
+            +CheckDuration(d) error
+            +IsLastAttempt(attempt) bool
         }
         class MediaInfo {
             +Duration Duration
@@ -459,36 +464,45 @@ classDiagram
         }
         class ProcessingError {
             +ErrorCode Code
-            +bool Retryable
-            +Error() string
+            +Retryable() bool
+            +UserMessage() string
         }
         class Progress {
-            +Percent(outTime, total Duration) int
+            +ProgressPercent(outTime, total) int
         }
         class Result {
             +int FrameCount
             +string ZipKey
-            +int64 ZipSize
-            +string ThumbKey
+            +int64 ZipSizeBytes
+            +string ThumbnailKey
+            +Duration Duration
         }
     }
 
     namespace app {
         class ProcessVideo {
-            +Execute(ctx, cmd) (Result, error)
+            +Execute(ctx, cmd) (Outcome, error)
+        }
+        class Outcome {
+            <<enumeration>>
+            Completed
+            Failed
+            Retry
+            Exhausted
         }
     }
 
     namespace ports {
         class Storage {
             <<interface>>
+            +Head(ctx, key) (int64, error)
             +Download(ctx, key, dst) error
             +UploadStream(ctx, key, r io.Reader) (int64, error)
             +Put(ctx, key, r io.Reader) error
         }
         class Publisher {
             <<interface>>
-            +PublishConfirmed(ctx, routingKey, envelope) error
+            +Publish(ctx, routingKey, envelope) error
         }
         class ProgressSink {
             <<interface>>
@@ -501,7 +515,7 @@ classDiagram
         class FrameExtractor {
             <<interface>>
             +Extract(ctx, src, fps, format, outDir, onProgress) error
-            +Thumbnail(ctx, src, dst) error
+            +Thumbnail(ctx, src, dst, at) error
         }
     }
 
@@ -511,16 +525,19 @@ classDiagram
             -handle(delivery)
         }
         class S3Storage
-        class AmqpPublisher
+        class AmqpPublisher {
+            +PublishRaw(ctx, exchange, key, msg) error
+        }
         class RedisProgressSink
         class FFprobe
         class FFmpegExtractor
     }
 
     AmqpConsumer ..> ProcessVideo : chama
-    AmqpConsumer ..> Publisher : "evt.video.* / retry / dlq"
+    AmqpConsumer ..> Outcome : decide ack / retry / dlq
+    AmqpConsumer ..> AmqpPublisher : PublishRaw (retry e DLQ)
     ProcessVideo --> Storage
-    ProcessVideo --> Publisher
+    ProcessVideo --> Publisher : evt.video.*
     ProcessVideo --> ProgressSink
     ProcessVideo --> MediaProbe
     ProcessVideo --> FrameExtractor
@@ -529,6 +546,7 @@ classDiagram
     ProcessVideo ..> ProcessCommand
     ProcessVideo ..> Result
     ProcessVideo ..> ProcessingError
+    ProcessVideo ..> Outcome
     MediaProbe ..> MediaInfo
 
     S3Storage ..|> Storage
@@ -674,7 +692,7 @@ sequenceDiagram
     autonumber
     participant MQ as scyther-worker.process
     participant WK as scyther-worker
-    participant RQ as retry 5s / 30s / 2m
+    participant RQ as retry 5s / 30s
     participant DLQ as scyther-worker.process.dlq
     participant EX as scyther.events
     participant A as scyther-api
@@ -727,7 +745,6 @@ flowchart LR
     subgraph retry["Espera com TTL (dead-letter → fila principal)"]
         r5[["*.retry.5s"]]
         r30[["*.retry.30s"]]
-        r2m[["*.retry.2m"]]
     end
     dlq[["*.dlq"]]
 
@@ -746,11 +763,10 @@ flowchart LR
     q_api --> api_in
     q_not --> not_in
 
-    worker_in -.->|"tentativa 1"| r5
-    worker_in -.->|"tentativa 2"| r30
-    worker_in -.->|"tentativa 3"| r2m
-    r5 & r30 & r2m -.->|TTL| q_proc
-    worker_in -.->|"esgotou"| dlq
+    worker_in -.->|"falhou na tentativa 1"| r5
+    worker_in -.->|"falhou na tentativa 2"| r30
+    r5 & r30 -.->|TTL| q_proc
+    worker_in -.->|"falhou na tentativa 3"| dlq
 ```
 
 ## 12. Modelo de dados
