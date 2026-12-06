@@ -52,7 +52,7 @@ reaproveita depois no inbox dela.
 - Os contratos em `scyther-docs/docs/contracts/` são a fonte da verdade. O repo guarda uma cópia
   sincronizada (`make sync-contracts` / `check-contracts`), como o worker.
 - Topologia já existe no `scyther-chart/local/rabbitmq/definitions.json`: fila
-  `scyther-notifier.inbox`, ligada a `evt.video.completed` e `evt.video.failed`, com
+  `scyther-notification.inbox`, ligada a `evt.video.completed` e `evt.video.failed`, com
   `.retry.5s`, `.retry.30s` e `.dlq`.
 
 ## 4. Abordagens consideradas
@@ -133,7 +133,7 @@ worker e que cada consumidor conta as próprias tentativas.
 
 ### 5.5 Configuração (env)
 
-`AMQP_URL`, `AMQP_QUEUE` (padrão `scyther-notifier.inbox`), `AMQP_PREFETCH` (10), `REDIS_URL`,
+`AMQP_URL`, `AMQP_QUEUE` (padrão `scyther-notification.inbox`), `AMQP_PREFETCH` (10), `REDIS_URL`,
 `IDEMPOTENCY_TTL_SECONDS` (7 dias), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
 `SMTP_PASSWORD`, `MAIL_FROM`, `WEB_BASE_URL`, `HTTP_PORT` (8080), `SHUTDOWN_TIMEOUT_SECONDS`,
 `LOG_LEVEL`, `OTEL_EXPORTER_OTLP_ENDPOINT` (opcional; sem ele o tracing roda sem exportar).

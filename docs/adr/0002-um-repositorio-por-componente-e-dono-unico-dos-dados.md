@@ -4,7 +4,7 @@ status: accepted
 
 # Um repositório por componente e dono único dos dados
 
-Cada componente (`scyther-web`, `scyther-api`, `scyther-worker`, `scyther-notifier`, `scyther-infra`, `scyther-chart`) tem um repositório próprio numa organização do GitHub, como na Fase 4. Só a `scyther-api` acessa o PostgreSQL. O worker e o notifier não têm banco: se comunicam apenas por mensagens, S3 e Redis, e recebem nas mensagens os dados de que precisam (por exemplo, `userEmail` vai como snapshot em `cmd.video.process`, para o notifier não consultar a API).
+Cada componente (`scyther-web`, `scyther-api`, `scyther-worker`, `scyther-notification`, `scyther-infra`, `scyther-chart`) tem um repositório próprio numa organização do GitHub, como na Fase 4. Só a `scyther-api` acessa o PostgreSQL. O worker e o notifier não têm banco: se comunicam apenas por mensagens, S3 e Redis, e recebem nas mensagens os dados de que precisam (por exemplo, `userEmail` vai como snapshot em `cmd.video.process`, para o notifier não consultar a API).
 
 ## Consequências
 

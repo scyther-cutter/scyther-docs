@@ -10,8 +10,8 @@ Todas passam pela exchange `scyther.events` (topic, durável). A topologia compl
 |---|---|---|---|---|
 | `cmd.video.process` | [v1](cmd.video.process.v1.schema.json) | scyther-api (outbox relay) | scyther-worker (`scyther-worker.process`) | [json](examples/cmd.video.process.json) |
 | `evt.video.processing-started` | [v1](evt.video.processing-started.v1.schema.json) | scyther-worker | scyther-api (`scyther-api.inbox`) | [json](examples/evt.video.processing-started.json) |
-| `evt.video.completed` | [v1](evt.video.completed.v1.schema.json) | scyther-worker | scyther-api, scyther-notifier (`scyther-notifier.inbox`) | [json](examples/evt.video.completed.json) |
-| `evt.video.failed` | [v1](evt.video.failed.v1.schema.json) | scyther-worker | scyther-api, scyther-notifier | [json](examples/evt.video.failed.json) |
+| `evt.video.completed` | [v1](evt.video.completed.v1.schema.json) | scyther-worker | scyther-api, scyther-notification (`scyther-notification.inbox`) | [json](examples/evt.video.completed.json) |
+| `evt.video.failed` | [v1](evt.video.failed.v1.schema.json) | scyther-worker | scyther-api, scyther-notification | [json](examples/evt.video.failed.json) |
 
 Fora do RabbitMQ, o progresso vai pelo Redis (ADR [0008](../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md)):
 
