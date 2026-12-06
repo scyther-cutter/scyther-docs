@@ -74,7 +74,7 @@ flowchart LR
         web["«component»<br/>scyther-web<br/>React + Vite (nginx)"]
         api["«component»<br/>scyther-api<br/>Bun + Elysia"]
         worker["«component»<br/>scyther-worker<br/>Go + ffmpeg"]
-        notifier["«component»<br/>scyther-notifier<br/>Bun"]
+        notifier["«component»<br/>scyther-notification<br/>Bun"]
         rabbit[("RabbitMQ<br/>exchange scyther.events")]
         redis[("Redis")]
         smtp["Mailpit / SMTP"]
@@ -598,7 +598,7 @@ sequenceDiagram
     participant MQ as RabbitMQ
     participant WK as scyther-worker
     participant R as Redis
-    participant N as scyther-notifier
+    participant N as scyther-notification
 
     U->>W: seleciona vídeo(s) e FPS
     W->>A: POST /videos {filename, sizeBytes, contentType, fps, frameFormat}
@@ -639,7 +639,7 @@ sequenceDiagram
 
     MQ->>A: evt.video.completed (scyther-api.inbox)
     A->>DB: INSERT processed_events (messageId) + UPDATE status = COMPLETED
-    MQ->>N: evt.video.completed (scyther-notifier.inbox)
+    MQ->>N: evt.video.completed (scyther-notification.inbox)
     N->>R: SET NX notif:{messageId}
     N-->>U: e-mail "seu vídeo está pronto"
 
@@ -696,7 +696,7 @@ sequenceDiagram
     participant DLQ as scyther-worker.process.dlq
     participant EX as scyther.events
     participant A as scyther-api
-    participant N as scyther-notifier
+    participant N as scyther-notification
 
     MQ->>WK: cmd.video.process (attempt = n)
     WK->>WK: processa
@@ -740,7 +740,7 @@ flowchart LR
 
     q_proc[["scyther-worker.process"]]
     q_api[["scyther-api.inbox"]]
-    q_not[["scyther-notifier.inbox"]]
+    q_not[["scyther-notification.inbox"]]
 
     subgraph retry["Espera com TTL (dead-letter → fila principal)"]
         r5[["*.retry.5s"]]
@@ -750,7 +750,7 @@ flowchart LR
 
     worker_in["scyther-worker"]
     api_in["scyther-api"]
-    not_in["scyther-notifier"]
+    not_in["scyther-notification"]
 
     api_out -->|cmd.video.process| ex
     worker_out -->|"evt.video.processing-started<br/>evt.video.completed<br/>evt.video.failed"| ex

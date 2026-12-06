@@ -14,7 +14,7 @@
 
 - Repo `scyther-cutter/scyther-notification`, privado, local em `~/codes/faculdade/pos/scyther/scyther-notification`.
 - Nenhuma dependência de pacotes do Bunzina (`@lucas-pmelo/*`).
-- Fila padrão `scyther-notifier.inbox`; retry em `<fila>.retry.5s` (tentativa 2) e `<fila>.retry.30s` (tentativa 3); depois `<fila>.dlq`. Republicação pela exchange `""` com publisher confirms.
+- Fila padrão `scyther-notification.inbox`; retry em `<fila>.retry.5s` (tentativa 2) e `<fila>.retry.30s` (tentativa 3); depois `<fila>.dlq`. Republicação pela exchange `""` com publisher confirms.
 - Header de tentativa: `x-notification-attempt` (ausente = 1). O corpo é republicado byte a byte.
 - Chave de idempotência: `notification:{messageId}`, `SET NX EX` com `IDEMPOTENCY_TTL_SECONDS` (padrão 604800).
 - Decodificação em runtime ignora campos desconhecidos; `errorCode` desconhecido usa texto genérico.
@@ -43,7 +43,7 @@
 - Makefile: `test`, `test-all`, `cover` (usa `bunfig.ci.toml`), `lint`, `sync-contracts`, `check-contracts` (iguais aos do worker, `DOCS ?= ../scyther-docs`).
 
 - [ ] **Step 1:** `git init`, criar arquivos de projeto e `bun add`/`bun add -d` das libs do Tech Stack.
-- [ ] **Step 2: Testes de config:** defaults (`amqpQueue === 'scyther-notifier.inbox'`, `amqpPrefetch === 10`, `idempotencyTtlSeconds === 604800`, `httpPort === 8080`, `shutdownTimeoutMs === 30000`, `smtp.secure === false`); `AMQP_URL`, `REDIS_URL`, `SMTP_HOST`, `MAIL_FROM`, `WEB_BASE_URL` obrigatórias (erro cita o nome); `SMTP_PORT=abc` falha; `WEB_BASE_URL` sem barra final normalizada.
+- [ ] **Step 2: Testes de config:** defaults (`amqpQueue === 'scyther-notification.inbox'`, `amqpPrefetch === 10`, `idempotencyTtlSeconds === 604800`, `httpPort === 8080`, `shutdownTimeoutMs === 30000`, `smtp.secure === false`); `AMQP_URL`, `REDIS_URL`, `SMTP_HOST`, `MAIL_FROM`, `WEB_BASE_URL` obrigatórias (erro cita o nome); `SMTP_PORT=abc` falha; `WEB_BASE_URL` sem barra final normalizada.
 - [ ] **Step 3:** Rodar `bun test src/config.test.ts` → FAIL.
 - [ ] **Step 4:** Implementar `loadConfig` com zod.
 - [ ] **Step 5:** `bun test` → PASS; `make check-contracts` → sem diff.
@@ -115,7 +115,7 @@
 - [ ] **Step 2: Testes do consumidor** (canal falso registrando ack/nack; `republish` falso):
   - sucesso → `ack`; duplicata → `ack`.
   - corpo inválido → `nack(msg, false, false)`.
-  - `SendFailedError` sem header → `republish('scyther-notifier.inbox.retry.5s', msg, 2)` e depois `ack`.
+  - `SendFailedError` sem header → `republish('scyther-notification.inbox.retry.5s', msg, 2)` e depois `ack`.
   - com header 2 → `.retry.30s`/3; com header 3 → `.dlq` e `ack`.
   - envelope com `attempt: 3` e sem header → vai para `.retry.5s` (o `attempt` do worker é ignorado).
   - `republish` rejeita → `nack(msg, false, true)`, sem `ack`.
@@ -164,7 +164,7 @@
 **Interfaces:**
 - `containers.ts`: `startStack(): Promise<{ amqpUrl; redisUrl; smtpHost; smtpPort; mailpitApi; stop() }>` com RabbitMQ `4-management` carregando `../scyther-chart/local/rabbitmq/definitions.json` (copiado para `test/fixtures/` pelo Makefile), Redis 7.4 e Mailpit v1.34. Pulado se `INTEGRATION` não estiver definido (`make test-all` define).
 
-- [ ] **Step 1: Testes:** evento `failed` publicado em `scyther.events` → exatamente 1 e-mail no Mailpit para `userEmail`; mesma mensagem publicada duas vezes → 1 e-mail; SMTP apontando para porta fechada → mensagem chega em `scyther-notifier.inbox.dlq` depois de passar pelas duas filas de espera (teste com timeout de 60 s).
+- [ ] **Step 1: Testes:** evento `failed` publicado em `scyther.events` → exatamente 1 e-mail no Mailpit para `userEmail`; mesma mensagem publicada duas vezes → 1 e-mail; SMTP apontando para porta fechada → mensagem chega em `scyther-notification.inbox.dlq` depois de passar pelas duas filas de espera (teste com timeout de 60 s).
 - [ ] **Step 2:** `make test-all` → PASS.
 - [ ] **Step 3:** Commit `test: integração com RabbitMQ, Redis e Mailpit`.
 

@@ -29,7 +29,7 @@ processamento pesado e picos de carga.
 | Não perder requisição em picos | Upload direto ao S3 + outbox transacional + quorum queues + publisher confirms + ack manual + retry/DLQ |
 | Protegido por usuário e senha | Cadastro/login com senha argon2id, JWT |
 | Listagem de status dos vídeos do usuário | `GET /videos` paginado + progresso em tempo real via SSE |
-| Notificação em caso de erro | `scyther-notifier` envia e-mail em falha (e em conclusão) |
+| Notificação em caso de erro | `scyther-notification` envia e-mail em falha (e em conclusão) |
 | Persistir dados | PostgreSQL (estado), S3 (arquivos), Redis (progresso efêmero) |
 | Arquitetura escalável | Serviços stateless, fila como buffer, KEDA no worker, HPA na API |
 | Versionado no GitHub | Organização com um repositório por componente |
@@ -101,7 +101,7 @@ Organização GitHub nova, um repositório por componente (padrão da Fase 4):
 | `scyther-web` | React + Vite + TypeScript, TanStack Query | SPA: login/cadastro, upload, lista com progresso, download |
 | `scyther-api` | Bun + Elysia, Clean Architecture | Autenticação, ciclo de vida do vídeo, URLs pré-assinadas, listagem, SSE de progresso, outbox, consumo de eventos do worker, job de expiração |
 | `scyther-worker` | Go | Consome pedidos de processamento, ffprobe/ffmpeg, zip em streaming para o S3, miniatura, publica progresso e resultado |
-| `scyther-notifier` | Bun | Consome eventos de conclusão/falha e envia e-mail |
+| `scyther-notification` | Bun | Consome eventos de conclusão/falha e envia e-mail |
 | `scyther-infra` | Terraform | VPC, EKS, ECR, S3, RDS Postgres, addons (KEDA, ingress) |
 | `scyther-chart` | Helm | Chart umbrella: serviços + RabbitMQ + Redis + stack de observabilidade |
 | `scyther-docs` (opcional, ou dentro de `scyther-api`) | Markdown + diagramas | Documentação central, ADRs, roteiro do vídeo |
@@ -157,7 +157,7 @@ Mesmo padrão de nomes da ADR 0015 do Bunzina:
 - Filas (todas **quorum queues**, duráveis):
   - `scyther-worker.process` ← `cmd.video.process`
   - `scyther-api.inbox` ← `evt.video.*`
-  - `scyther-notifier.inbox` ← `evt.video.completed`, `evt.video.failed`
+  - `scyther-notification.inbox` ← `evt.video.completed`, `evt.video.failed`
 - **Retry com backoff**: filas de espera `*.retry.5s` e `*.retry.30s` (TTL +
   dead-letter de volta à fila principal). Após 3 tentativas → `*.dlq`. Erros
   não-recuperáveis (`INVALID_MEDIA`, `TOO_LONG`) vão direto para `evt.video.failed` sem retry.
