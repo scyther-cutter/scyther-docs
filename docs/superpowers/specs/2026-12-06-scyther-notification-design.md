@@ -89,13 +89,18 @@ test/            integração (Testcontainers)
 1. Decodifica o corpo com zod (lenient: ignora campos desconhecidos). Corpo inválido ou tipo
    desconhecido → `nack` sem requeue → DLQ (erro inesperado, gera alerta).
 2. Extrai o `traceparent` dos headers e abre um span `CONSUMER`.
-3. `SET notification:{messageId} 1 NX EX <TTL>`. Se a chave já existe → `ack` (duplicata, métrica
-   `duplicate`).
-4. Renderiza e envia o e-mail.
-5. Sucesso → `ack`. Falha de envio → `DEL` da chave e agenda retry (5.3). Redis fora do ar →
-   `nack` com requeue (a mensagem volta e tenta de novo; não envia sem a guarda).
+3. Reserva em dois estados: `SET notification:{messageId} pending NX EX 120`. Se a chave existe e
+   vale `sent` → `ack` (duplicata). Se vale `pending` → envio em curso: espera com backoff e tenta
+   de novo.
+4. Renderiza (antes da reserva: erro de template é bug, não falha de SMTP) e envia o e-mail.
+5. Sucesso → `SET ... sent EX <TTL>` e `ack`. Falha de envio → `DEL` da chave e agenda retry
+   (5.3). Redis com erro ou confirm da republicação falhando → segura a mensagem e tenta de novo
+   com backoff (1 s → 10 s), sem `nack`, para não gastar o `x-delivery-limit` em loop; no
+   desligamento, `nack` com requeue. Se o Redis desiste de reconectar, a conexão AMQP cai ou o
+   broker cancela o consumidor → o processo sai com código 1.
 
-Duplicata só acontece se o processo morrer entre o envio e o `ack` — aceitável e documentado.
+Processo morto durante o envio: a reserva `pending` expira e a redelivery envia. Duplicata só
+acontece se o processo morrer entre o envio e a marcação `sent` (revisão final, achados C1/I1).
 
 ### 5.3 Retry (decisão do Claude)
 
