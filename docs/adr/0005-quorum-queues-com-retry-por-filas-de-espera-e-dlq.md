@@ -18,5 +18,6 @@ Todas as filas do RabbitMQ são quorum queues duráveis, ligadas à exchange top
 - O worker só emite `evt.video.failed` quando a falha é definitiva, para o usuário não receber e-mail de falha que depois se resolve.
 - Qualquer mensagem na DLQ dispara alerta no Grafana, porque significa erro inesperado.
 - O worker precisa classificar cada erro como recuperável ou não.
+- O `attempt` do envelope conta só as tentativas do worker. Os consumidores de eventos com retry próprio (o scyther-notification, em falha de SMTP) contam as tentativas num header AMQP (`x-notification-attempt`) e usam as mesmas filas de espera e DLQ, com o corpo intacto.
 
 Ver §5.4 e §5.5 do [design](../superpowers/specs/2026-11-18-scyther-hackathon-design.md).

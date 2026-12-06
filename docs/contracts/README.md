@@ -30,7 +30,7 @@ Toda mensagem do RabbitMQ segue o [envelope](envelope.schema.json):
 | `version` | Versão do contrato do `payload`. |
 | `occurredAt` | Quando o fato aconteceu (UTC), não quando foi publicado. |
 | `correlationId` | Sempre o `videoId`. |
-| `attempt` | Tentativa de processamento (1 a 3). |
+| `attempt` | Tentativa de processamento do worker (1 a 3). Os outros consumidores não a usam para os próprios retries. |
 | `payload` | Conteúdo específico do tipo. |
 
 Os tipos compartilhados (`videoId`, `fps`, chaves do S3, códigos de erro) ficam em [`defs.schema.json`](defs.schema.json).
@@ -47,7 +47,9 @@ Os tipos compartilhados (`videoId`, `fps`, chaves do S3, códigos de erro) ficam
 | header `traceparent` | contexto W3C do trace (obrigatório) |
 | header `tracestate` | opcional |
 
-O RabbitMQ acrescenta `x-death` quando a mensagem passa pelas filas de retry. Os consumidores usam `attempt` do envelope, não `x-death`, para decidir a próxima tentativa.
+O RabbitMQ acrescenta `x-death` quando a mensagem passa pelas filas de retry. Ninguém decide a próxima tentativa pelo `x-death`.
+
+O `attempt` do envelope pertence ao worker: conta as tentativas de **processamento** do vídeo. Um consumidor de eventos que tem retry próprio conta as próprias tentativas num header AMQP e republica o corpo intacto, mantendo o `messageId` (a chave de idempotência). Se usasse o `attempt`, um `evt.video.failed` que chega com `attempt: 3` ficaria sem nenhuma tentativa. O scyther-notification usa o header `x-notification-attempt` (ausente = 1).
 
 ## Por que os eventos repetem dados do pedido
 
