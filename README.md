@@ -8,6 +8,7 @@ arquitetura de microsserviços, mensageria, observabilidade e CI/CD.
 ## Documentação
 
 - Design: [`docs/superpowers/specs/2026-11-18-scyther-hackathon-design.md`](docs/superpowers/specs/2026-11-18-scyther-hackathon-design.md)
+- Design do notifier: [`docs/superpowers/specs/2026-12-06-scyther-notification-design.md`](docs/superpowers/specs/2026-12-06-scyther-notification-design.md)
 - Decisões de arquitetura (ADRs): [`docs/adr/`](docs/adr/)
 - Diagramas C4: [`docs/diagramas/c4.md`](docs/diagramas/c4.md)
 - Diagramas UML: [`docs/diagramas/`](docs/diagramas/)
