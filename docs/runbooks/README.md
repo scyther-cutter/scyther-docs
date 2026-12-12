@@ -9,11 +9,11 @@ no ambiente local. Painéis citados são do dashboard **Scyther — Operação**
 | Runbook | Alerta | Executado de verdade |
 |---|---|---|
 | [Mensagens na DLQ](dlq.md) | `ScytherMensagensNaDLQ`, `ScytherTaxaDeFalhaAlta`, `ScytherEmailsNaoEnviados` | Sim, no compose em 2026-12-12 (S3 fora → DLQ → reenvio) |
-| [Fila parada](fila-parada.md) | `ScytherFilaParada` | Sim, no compose em 2026-12-12 (worker parado) |
-| [Vídeos presos em QUEUED ou PROCESSING](videos-presos.md) | — | Não: depende da API (issues #19 e #22) |
-| [Outbox pendente](outbox-pendente.md) | `ScytherOutboxPendente` | Não: depende da API (issue #18) |
-| [Sessão do AWS Academy expirada](sessao-academy.md) | — | Não: precisa do Learner Lab ([aws-academy.md](../infra/aws-academy.md)) |
-| [Plano B: demo no compose local](plano-b-compose.md) | — | Sim, em 2026-12-12 (stack completa + k6 com 40 pedidos) |
+| [Fila parada](stalled-queue.md) | `ScytherFilaParada` | Sim, no compose em 2026-12-12 (worker parado) |
+| [Vídeos presos em QUEUED ou PROCESSING](stuck-videos.md) | — | Não: depende da API (issues #19 e #22) |
+| [Outbox pendente](outbox-backlog.md) | `ScytherOutboxPendente` | Não: depende da API (issue #18) |
+| [Sessão do AWS Academy expirada](academy-session.md) | — | Não: precisa do Learner Lab ([aws-academy.md](../infra/aws-academy.md)) |
+| [Plano B: demo no compose local](plan-b-compose.md) | — | Sim, em 2026-12-12 (stack completa + k6 com 40 pedidos) |
 
 Acesso rápido no cluster:
 

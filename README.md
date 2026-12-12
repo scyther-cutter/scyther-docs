@@ -27,7 +27,7 @@ make kind-up                                                            # cluste
 ```
 
 Detalhes no README do [`scyther-chart`](https://github.com/scyther-cutter/scyther-chart) e no
-runbook do [plano B](docs/runbooks/plano-b-compose.md).
+runbook do [plano B](docs/runbooks/plan-b-compose.md).
 
 ## Documentação
 
@@ -40,12 +40,12 @@ runbook do [plano B](docs/runbooks/plano-b-compose.md).
 - Diagramas UML: [`docs/diagramas/`](docs/diagramas/)
 - Contratos de mensagens (JSON Schema): [`docs/contracts/`](docs/contracts/)
 - Enunciado e protótipo de referência: [`_referencia/`](_referencia/)
-- Matriz de rastreabilidade (requisito → solução → evidência): [`docs/rastreabilidade.md`](docs/rastreabilidade.md)
-- Protótipo vs. Scyther: [`docs/prototipo-vs-scyther.md`](docs/prototipo-vs-scyther.md)
-- Modelo de ameaças (STRIDE): [`docs/seguranca/modelo-de-ameacas.md`](docs/seguranca/modelo-de-ameacas.md)
-- SLOs, alertas e parâmetros da varredura: [`docs/observabilidade/slos.md`](docs/observabilidade/slos.md)
+- Matriz de rastreabilidade (requisito → solução → evidência): [`docs/traceability.md`](docs/traceability.md)
+- Protótipo vs. Scyther: [`docs/prototype-vs-scyther.md`](docs/prototype-vs-scyther.md)
+- Modelo de ameaças (STRIDE): [`docs/security/threat-model.md`](docs/security/threat-model.md)
+- SLOs, alertas e parâmetros da varredura: [`docs/observability/slos.md`](docs/observability/slos.md)
 - Runbooks: [`docs/runbooks/`](docs/runbooks/README.md)
 - Limites e custos do AWS Academy: [`docs/infra/aws-academy.md`](docs/infra/aws-academy.md)
-- Domain Storytelling: [`docs/dominio/storytelling/`](docs/dominio/storytelling/README.md)
-- Event Storming: [`docs/dominio/event-storming.md`](docs/dominio/event-storming.md)
-- Roteiro do vídeo: [`docs/roteiro-do-video.md`](docs/roteiro-do-video.md)
+- Domain Storytelling: [`docs/domain/storytelling/`](docs/domain/storytelling/README.md)
+- Event Storming: [`docs/domain/event-storming.md`](docs/domain/event-storming.md)
+- Roteiro do vídeo: [`docs/video-script.md`](docs/video-script.md)

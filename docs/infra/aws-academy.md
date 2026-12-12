@@ -27,7 +27,7 @@ B escolhido) e os values do chart.
 | Tempo até o cluster voltar a atender depois de iniciar o lab | a medir | — |
 | O Cluster Autoscaler funciona com a `LabRole`? | a medir | — |
 
-O procedimento de retomada está no runbook [Sessão do AWS Academy expirada](../runbooks/sessao-academy.md).
+O procedimento de retomada está no runbook [Sessão do AWS Academy expirada](../runbooks/academy-session.md).
 
 ## Custo
 
@@ -65,4 +65,4 @@ nós de 4 vCPU, por exemplo. Se a cota não comportar, reduza `worker.autoscalin
 ou `worker.resources.requests.cpu` e registre aqui a conta que fecha.
 
 Referência de desempenho (kind, 2026-12-12): cerca de 35 s por vídeo de 2 min em 720p por slot,
-com limite de 1 vCPU por pod e 2 slots ([SLOs](../observabilidade/slos.md)).
+com limite de 1 vCPU por pod e 2 slots ([SLOs](../observability/slos.md)).

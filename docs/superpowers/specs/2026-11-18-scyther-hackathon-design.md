@@ -319,7 +319,7 @@ código no chart:
 - Dashboard "Scyther — Operação" com o painel do pico (fila × réplicas × concluídos) usado no
   vídeo.
 - Alertas: DLQ > 0, taxa de falha > 20%, fila parada, outbox pendente. Limiares e justificativas
-  em [`docs/observabilidade/slos.md`](../../observabilidade/slos.md).
+  em [`docs/observability/slos.md`](../../observability/slos.md).
 
 ### 5.13 Qualidade e testes
 

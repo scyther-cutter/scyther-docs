@@ -21,4 +21,4 @@ entra pelo ingress, autenticado por JWT.
 - Se o CNI do EKS suportar, uma NetworkPolicy restringe o acesso ao RabbitMQ, ao Redis e ao
   Postgres aos pods do Scyther. É a forma barata de reduzir o risco sem mudar os contratos.
 
-Ver o [modelo de ameaças](../seguranca/modelo-de-ameacas.md).
+Ver o [modelo de ameaças](../security/threat-model.md).

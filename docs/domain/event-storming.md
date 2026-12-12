@@ -53,7 +53,7 @@ flowchart LR
 | Usuário autenticado | — | — | Interno da API (JWT) |
 | Upload iniciado | — | cria em `PENDING_UPLOAD` | `POST /videos` |
 | Upload confirmado | linha na outbox com `cmd.video.process` | `PENDING_UPLOAD → QUEUED` | `POST /videos/:id/complete` |
-| Upload abandonado | — | `PENDING_UPLOAD → ABANDONED` | Varredura, 24 h ([SLOs](../observabilidade/slos.md)) |
+| Upload abandonado | — | `PENDING_UPLOAD → ABANDONED` | Varredura, 24 h ([SLOs](../observability/slos.md)) |
 | Pedido de processamento publicado | `cmd.video.process` | — | Relay da outbox, com confirm |
 | Processamento iniciado | `evt.video.processing-started` | `QUEUED → PROCESSING` | |
 | Progresso atualizado | `progress.v1` (Redis, não RabbitMQ) | — | Efêmero, só para o SSE |

@@ -44,7 +44,7 @@ Reenviar (copia, republica na fila principal e só então remove da DLQ):
 
 ```sh
 cd scyther-chart
-RABBITMQ_PASSWORD=scyther scripts/reenviar-dlq.py scyther-notification.inbox.dlq
+RABBITMQ_PASSWORD=scyther scripts/requeue-dlq.py scyther-notification.inbox.dlq
 ```
 
 Descartar o que não deve voltar:
@@ -63,6 +63,6 @@ curl -s -u scyther:scyther -X DELETE http://localhost:15672/api/queues/%2F/scyth
 
 2026-12-12, `compose.full.yaml`: S3 parado (`docker compose stop s3`), pedido publicado, worker
 tentou 3 vezes (imediata, +5 s, +30 s) e mandou a cópia para `scyther-worker.process.dlq`. Com o
-S3 de volta, `scripts/reenviar-dlq.py scyther-worker.process.dlq` reenviou 1 de 1, o worker logou
+S3 de volta, `scripts/requeue-dlq.py scyther-worker.process.dlq` reenviou 1 de 1, o worker logou
 "vídeo processado" e a DLQ zerou. Sem a API no ambiente, o reenvio dessa cópia foi só para validar
 o script: com a API, o caminho é o reprocessamento da tabela acima.

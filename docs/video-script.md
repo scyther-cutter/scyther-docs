@@ -2,7 +2,7 @@
 
 O enunciado pede documentação, arquitetura e o sistema funcionando. Todo cenário abaixo é
 reproduzível por script (anti-objetivo do design: nada de demo que depende de sorte). Se o Academy
-falhar, o mesmo roteiro roda no [plano B](runbooks/plano-b-compose.md).
+falhar, o mesmo roteiro roda no [plano B](runbooks/plan-b-compose.md).
 
 ## Preparação (antes de gravar)
 
@@ -16,7 +16,7 @@ falhar, o mesmo roteiro roda no [plano B](runbooks/plano-b-compose.md).
 ## 1. Problema e arquitetura (0:00 – 2:00)
 
 - O protótipo dos investidores e por que ele não serve: síncrono, disco local, sem usuário, tudo
-  exposto. Mostrar 3 ou 4 linhas de [protótipo vs. Scyther](prototipo-vs-scyther.md).
+  exposto. Mostrar 3 ou 4 linhas de [protótipo vs. Scyther](prototype-vs-scyther.md).
 - C4 de contêineres ([`diagramas/c4.md`](diagramas/c4.md)): web, API (Bun), worker (Go),
   notification (Bun), RabbitMQ, Redis, PostgreSQL, S3.
 - Fluxo principal em uma frase: upload direto no S3 → outbox → fila → worker → eventos → e-mail.
@@ -35,7 +35,7 @@ falhar, o mesmo roteiro roda no [plano B](runbooks/plano-b-compose.md).
 ```sh
 kubectl -n scyther port-forward svc/scyther-rabbitmq 15672:15672 &
 cd scyther-chart && docker run --rm --network host -v "$PWD/load:/load:ro" \
-  -e MODE=api -e API_URL=https://<host> -e VIDEOS=200 -e RATE=20 grafana/k6:2.4.0 run /load/pico.js
+  -e MODE=api -e API_URL=https://<host> -e VIDEOS=200 -e RATE=20 grafana/k6:2.4.0 run /load/peak.js
 ```
 
 - Painel "Pico: fila × workers × concluídos": a fila sobe, o KEDA adiciona workers, a fila esvazia.
@@ -60,10 +60,10 @@ cd scyther-chart && docker run --rm --network host -v "$PWD/load:/load:ro" \
 - GitHub Actions de um serviço: lint, testes com Testcontainers, gate de cobertura (100% no worker),
   contratos, Trivy, push no ECR; workflow `Deploy`.
 - SonarCloud com quality gate.
-- Fechar com a [matriz de rastreabilidade](rastreabilidade.md): cada requisito do enunciado com sua
+- Fechar com a [matriz de rastreabilidade](traceability.md): cada requisito do enunciado com sua
   evidência.
 
 ## Depois de gravar
 
 - [ ] Conferir duração (≤ 10:00) e áudio.
-- [ ] Atualizar a coluna "Evidência" da [rastreabilidade](rastreabilidade.md) com os minutos do vídeo.
+- [ ] Atualizar a coluna "Evidência" da [rastreabilidade](traceability.md) com os minutos do vídeo.

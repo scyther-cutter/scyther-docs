@@ -18,7 +18,7 @@ da API republica sozinha os `QUEUED` parados.
    GROUP BY status;
    ```
 
-2. A fila e o worker estão andando? Se não, é o runbook de [fila parada](fila-parada.md).
+2. A fila e o worker estão andando? Se não, é o runbook de [fila parada](stalled-queue.md).
 3. A API está consumindo `scyther-api.inbox`? Mensagens acumulando nessa fila indicam a API sem
    consumir:
 

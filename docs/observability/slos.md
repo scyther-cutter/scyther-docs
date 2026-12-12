@@ -24,7 +24,7 @@ medidos no Learner Lab. Até lá, os SLOs abaixo usam as medições locais como 
 
 | SLI | SLO | Como é medido | No dashboard |
 |---|---|---|---|
-| **Zero perda**: solicitados = concluídos + falhos | 100% em todo teste de pico | `load/pico.js` conta os eventos finais numa fila do broker; em produção, `scyther_api_videos_queued_total` contra `scyther_worker_jobs_total{outcome=~"completed\|failed\|exhausted"}` | Estatísticas "Solicitados", "Concluídos" e "Falhos" |
+| **Zero perda**: solicitados = concluídos + falhos | 100% em todo teste de pico | `load/peak.js` conta os eventos finais numa fila do broker; em produção, `scyther_api_videos_queued_total` contra `scyther_worker_jobs_total{outcome=~"completed\|failed\|exhausted"}` | Estatísticas "Solicitados", "Concluídos" e "Falhos" |
 | Tempo do `complete` até `COMPLETED`, vídeo de referência (até 60 s, até ~30 MB) sem fila | p95 ≤ 60 s | `scyther_worker_job_duration_seconds{outcome="completed"}` (o tempo na fila aparece à parte no painel do pico) | "Tempo de processamento" (p50 e p95) |
 | Tempo para esvaziar um pico de 200 vídeos de referência | ≤ 15 min com 6 réplicas | 200 vídeos / (6 réplicas × 2 slots) × ~35 s ≈ 10 min, com margem | "Pico: fila × workers × concluídos" |
 | Sucesso do processamento de vídeos válidos | ≥ 99% | `completed / (completed + failed + exhausted + dead_letter)`, desconsiderando `INVALID_MEDIA` e `TOO_LONG` (erro do arquivo, não do sistema) | "Resultados por minuto" |
@@ -36,8 +36,8 @@ medidos no Learner Lab. Até lá, os SLOs abaixo usam as medições locais como 
 |---|---|---|---|---|
 | `ScytherMensagensNaDLQ` | `rabbitmq_queue_messages{queue=~".+\.dlq"} > 0` | qualquer mensagem, 1 min | Toda mensagem na DLQ é um vídeo ou e-mail que precisa de decisão humana | [DLQ](../runbooks/dlq.md) |
 | `ScytherTaxaDeFalhaAlta` | falhas definitivas ÷ finalizados em 10 min | > 20% por 5 min | Nos testes a taxa foi 0%. Falhas legítimas vêm de arquivos inválidos de um usuário; 20% em 10 min indica problema no sistema (S3, ffmpeg, bug) e não um arquivo ruim isolado | [DLQ](../runbooks/dlq.md) |
-| `ScytherFilaParada` | mensagens prontas em `scyther-worker.process` e nenhum `scyther_worker_jobs_in_flight > 0` | 5 min | Fila esperando sem nenhum vídeo em processamento significa worker fora ou sem consumir. Não dispara com backlog normal (workers ocupados com vídeos longos), que é trabalho do KEDA | [Fila parada](../runbooks/fila-parada.md) |
-| `ScytherOutboxPendente` | `scyther_api_outbox_oldest_pending_seconds > 120` | 2 min | O relay publica em segundos; 2 min de atraso só acontece com RabbitMQ fora ou relay parado | [Outbox pendente](../runbooks/outbox-pendente.md) |
+| `ScytherFilaParada` | mensagens prontas em `scyther-worker.process` e nenhum `scyther_worker_jobs_in_flight > 0` | 5 min | Fila esperando sem nenhum vídeo em processamento significa worker fora ou sem consumir. Não dispara com backlog normal (workers ocupados com vídeos longos), que é trabalho do KEDA | [Fila parada](../runbooks/stalled-queue.md) |
+| `ScytherOutboxPendente` | `scyther_api_outbox_oldest_pending_seconds > 120` | 2 min | O relay publica em segundos; 2 min de atraso só acontece com RabbitMQ fora ou relay parado | [Outbox pendente](../runbooks/outbox-backlog.md) |
 | `ScytherEmailsNaoEnviados` | `increase(scyther_notification_messages_total{result="dead_letter"}[10m]) > 0` | 1 min | Um e-mail esgotou as 3 tentativas (SMTP fora) | [DLQ](../runbooks/dlq.md) |
 
 `ScytherFilaParada` foi testado de verdade: com o worker parado e 3 pedidos na fila, a expressão
