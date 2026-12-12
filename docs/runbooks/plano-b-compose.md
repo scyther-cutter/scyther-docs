@@ -54,4 +54,5 @@ pedidos e 2 workers, `docker kill scyther-worker-1` 8 s depois de publicar: os 4
 concluíram (as mensagens sem ack do worker morto voltaram para a fila). Prometheus com alvos
 `up`, logs no Loki com o label `service` e traces worker → notification no Tempo.
 
-Para limpar: `docker compose -f compose.full.yaml down -v`.
+Para limpar: `docker compose -f compose.full.yaml --profile carga down -v` (com o perfil, para
+remover também os contêineres da carga; senão o próximo `run` falha com "network not found").
