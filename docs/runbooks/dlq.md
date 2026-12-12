@@ -10,14 +10,14 @@ Alerta `ScytherMensagensNaDLQ` (label `queue`), `ScytherTaxaDeFalhaAlta` ou
 1. Qual DLQ e quantas mensagens:
 
    ```sh
-   curl -s -u scyther:scyther http://localhost:15672/api/queues \
+   curl -s -u "$RABBITMQ_USER:$RABBITMQ_PASSWORD" http://localhost:15672/api/queues \
      | python3 -c "import json,sys;[print(q['name'],q.get('messages')) for q in json.load(sys.stdin) if q['name'].endswith('.dlq') and q.get('messages')]"
    ```
 
 2. Ver as mensagens sem tirá-las da fila (troque a fila):
 
    ```sh
-   curl -s -u scyther:scyther -X POST -H 'content-type: application/json' \
+   curl -s -u "$RABBITMQ_USER:$RABBITMQ_PASSWORD" -X POST -H 'content-type: application/json' \
      -d '{"count":10,"ackmode":"ack_requeue_true","encoding":"auto"}' \
      http://localhost:15672/api/queues/%2F/scyther-worker.process.dlq/get \
      | python3 -c "import json,sys;[print(m['properties'].get('message_id'), m['properties'].get('headers',{}).get('x-death',[{}])[0].get('reason'), m['payload'][:200]) for m in json.load(sys.stdin)]"
@@ -44,13 +44,13 @@ Reenviar (copia, republica na fila principal e só então remove da DLQ):
 
 ```sh
 cd scyther-chart
-RABBITMQ_PASSWORD=scyther scripts/requeue-dlq.py scyther-notification.inbox.dlq
+scripts/requeue-dlq.py --user "$RABBITMQ_USER" scyther-notification.inbox.dlq
 ```
 
 Descartar o que não deve voltar:
 
 ```sh
-curl -s -u scyther:scyther -X DELETE http://localhost:15672/api/queues/%2F/scyther-worker.process.dlq/contents
+curl -s -u "$RABBITMQ_USER:$RABBITMQ_PASSWORD" -X DELETE http://localhost:15672/api/queues/%2F/scyther-worker.process.dlq/contents
 ```
 
 ## Como verificar
