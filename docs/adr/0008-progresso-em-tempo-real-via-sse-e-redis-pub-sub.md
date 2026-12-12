@@ -15,7 +15,8 @@ O worker lê o `out_time` de `ffmpeg -progress pipe:1` e publica o percentual no
 ## Consequências
 
 - Qualquer réplica da API atende qualquer conexão SSE, porque o estado está no Redis.
-- O `EventSource` não envia header, então o JWT vai na query string do SSE. Isso pede cuidado com logs de acesso (não registrar a query string).
+- O `EventSource` nativo não envia header. Para o JWT não ir na query string (e acabar em logs, histórico e Referer), o front consome o SSE com `fetch` (ex.: `@microsoft/fetch-event-source`) e manda `Authorization: Bearer` como em qualquer rota. A reconexão fica a cargo dessa biblioteca.
+- As mudanças de status chegam ao SSE por um canal Redis por usuário (`user:{userId}:videos`), publicado pela réplica que consumiu o evento. Detalhes no [design da API](../superpowers/specs/2026-12-12-scyther-api-design.md) §11.
 - Se o Redis cair, só o progresso ao vivo se perde. O status do vídeo continua correto no PostgreSQL.
 
 Ver §5.2 e §8 do [design](../superpowers/specs/2026-11-18-scyther-hackathon-design.md).

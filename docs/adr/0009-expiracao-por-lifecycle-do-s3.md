@@ -4,7 +4,7 @@ status: accepted
 
 # Expiração por lifecycle do S3, mantendo o original por 7 dias
 
-Os arquivos em `uploads/` e `outputs/` expiram por uma regra nativa de lifecycle do S3, 7 dias depois da criação do objeto. O worker **não** apaga o vídeo original depois de processar: ele fica disponível para reprocessar (após falha ou com outro FPS) enquanto não expira. Um job da API marca como `EXPIRED` os vídeos com `expires_at` vencido, e o `retry` só é aceito antes disso.
+Os arquivos em `uploads/` e `outputs/` expiram por uma regra nativa de lifecycle do S3, 7 dias depois da criação do objeto. O worker **não** apaga o vídeo original depois de processar: ele fica disponível para reprocessar (após falha ou com outro FPS) enquanto não expira. Um job da API marca como `EXPIRED` os vídeos com `expires_at` vencido, e o reprocessamento (`POST /videos/:id/reprocess`) só é aceito antes disso.
 
 ## Alternativas consideradas
 

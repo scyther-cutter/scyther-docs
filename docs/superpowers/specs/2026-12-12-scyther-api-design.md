@@ -1,0 +1,284 @@
+# scyther-api — Design
+
+- Data: 2026-12-12
+- Status: aprovado, a implementar em `scyther-cutter/scyther-api` (a fundação já está na `main`)
+- Design-mãe: [2026-11-18-scyther-hackathon-design.md](2026-11-18-scyther-hackathon-design.md) §5.2, §5.3, §5.5, §5.7 e §5.10
+- Plano: [2026-12-12-scyther-api.md](../plans/2026-12-12-scyther-api.md)
+
+## 1. Intenção
+
+A `scyther-api` é a porta de entrada do usuário e a única dona do PostgreSQL. Ela autentica,
+conduz o ciclo de vida do vídeo, entrega URLs pré-assinadas para o navegador falar direto com o
+S3, transforma o aceite do upload em pedido de processamento (outbox), aplica a máquina de
+estados a partir dos eventos do worker e repassa o progresso em tempo real por SSE.
+
+A fundação (migrations, `/health`, `/ready`, `/metrics`, `/docs`, config) já existe. Este
+documento fecha o que falta e as decisões tomadas no grilling de 2026-12-12.
+
+## 2. Objetivos, não-objetivos, anti-objetivos
+
+**Objetivos**
+
+- Caminho principal ponta a ponta com o worker: cadastro → login → upload multipart → `complete`
+  → processamento → download.
+- Nunca perder um pedido aceito (outbox + confirms) nem aplicar um evento duas vezes
+  (`processed_events` + máquina de estados).
+- Progresso ao vivo em qualquer réplica (SSE + Redis pub/sub).
+- Trace contínuo web → API → RabbitMQ → worker → API.
+
+**Não-objetivos**
+
+- Recuperação de senha, OAuth, MFA, logout com revogação, papéis.
+- Chart Helm e deploy no EKS (passo 4 do design-mãe).
+
+**Anti-objetivos (falharia mesmo funcionando)**
+
+- Vídeo marcado `COMPLETED` com o resultado de uma execução anterior.
+- Pico do k6 provocando republicação em massa pela varredura.
+- Token de acesso aparecendo em URL ou log.
+
+## 3. Estrutura do código
+
+Clean Architecture no layout do Bunzina, com dois agregados (`user`, `video`):
+
+```
+src/
+  domain/
+    user/{entities,repositories,value-objects}
+    video/{entities,repositories,state-machines,value-objects}
+  application/
+    ports/            ObjectStorage, MessagePublisher, ProgressStore, StatusPublisher,
+                      TokenService, PasswordHasher, Clock, LockRunner
+    use-cases/{auth,video}
+  adapters/
+    input/
+      {auth,video}/   controllers + validations/ (zod)
+      messaging/      consumidor do inbox, outbox relay
+      jobs/           varreduras e limpeza
+    output/{postgres,s3,amqp,redis,jwt}
+  api/{handlers,middleware}   rotas Elysia e guard de JWT (server.ts atual)
+  database/  observability/   como na fundação
+```
+
+- A máquina de estados é pura (`domain/video/state-machines`) e decide, para cada comando ou
+  evento, a transição ou o descarte com motivo.
+- Consumidor, relay e jobs são adapters de entrada: chamam os mesmos casos de uso que o HTTP.
+- Bibliotecas: `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (o `Bun.S3Client` não
+  pré-assina `UploadPart`), `amqplib`, `RedisClient` do Bun, `jose`, `@lucas-pmelo/logger`,
+  OpenTelemetry. Testes de contrato com Ajv 2020 + `ajv-formats` sobre `contracts/`, copiado do
+  `scyther-docs` por `make sync-contracts` e conferido por `make check-contracts`.
+
+## 4. Processo e concorrência
+
+Um processo só faz tudo (HTTP, relay, consumidor, jobs) e roda em N réplicas (HPA, mín. 2):
+
+- **Relay**: lote com `SELECT … FROM outbox WHERE published_at IS NULL ORDER BY created_at
+  LIMIT n FOR UPDATE SKIP LOCKED`, publica com confirm e marca `published_at` na mesma
+  transação. Réplicas não disputam a mesma linha.
+- **Consumidor**: o RabbitMQ já distribui as mensagens entre as réplicas (prefetch configurável).
+- **Jobs**: cada execução roda sob `pg_try_advisory_lock` próprio; a réplica que não pega o lock
+  pula a rodada.
+
+## 5. Autenticação
+
+- `POST /auth/register`: e-mail com trim + lowercase, senha de 8 a 72 caracteres, nome de 1 a 100.
+  E-mail repetido → 409 `EMAIL_TAKEN`. Senha com `Bun.password` (argon2id).
+- `POST /auth/login`: devolve JWT HS256 (`sub` = `userId`, expiração 1 h, sem refresh). Credencial
+  errada → 401 `INVALID_CREDENTIALS`, a mesma resposta para e-mail inexistente e senha errada; com
+  e-mail inexistente a API verifica contra um hash fictício para não revelar a diferença pelo tempo.
+- **Bearer em todas as rotas, inclusive o SSE.** O front consome o SSE com `fetch` (por exemplo
+  `@microsoft/fetch-event-source`) em vez do `EventSource`, para mandar o header
+  `Authorization`. Nenhum token vai em URL (ADRs 0008 e 0010).
+- Rate limit do login (Redis, janela fixa `INCR` + `EXPIRE`): 10 tentativas por IP e 5 por
+  e-mail a cada 15 min; estourou → 429 com `Retry-After`. Login bem-sucedido zera o contador do
+  e-mail. IP pelo `X-Forwarded-For`, confiando só no salto do ingress.
+
+## 6. Endpoints
+
+Erros sempre como `{ "error": { "code": "VIDEO_NOT_FOUND", "message": "…" } }`: `code` estável em
+inglês, `message` em pt-BR. Vídeo de outro usuário responde **404**, nunca 403.
+
+| Rota | Sucesso | Erros principais |
+|---|---|---|
+| `POST /auth/register` | 201 usuário | 409 `EMAIL_TAKEN`, 422 validação |
+| `POST /auth/login` | 200 `{ token, expiresAt }` | 401 `INVALID_CREDENTIALS`, 429 `TOO_MANY_ATTEMPTS` |
+| `GET /me` | 200 usuário | 401 |
+| `POST /videos` | 201 `{ video, upload: { partSize, parts: [{ partNumber, url }] } }` | 413 `TOO_LARGE`, 422 |
+| `POST /videos/:id/complete` | 200 vídeo | 409 `UPLOAD_EXPIRED`, 422 `SIZE_MISMATCH` |
+| `GET /videos?limit&cursor&status` | 200 `{ items, nextCursor }` | 422 |
+| `GET /videos/:id` | 200 vídeo + último progresso | 404 |
+| `GET /videos/:id/download` | 302 URL de GET (5 min) | 409 `NOT_READY`, 410 `EXPIRED` |
+| `GET /videos/:id/thumbnail` | 302 URL de GET (5 min) | 404, 410 `EXPIRED` |
+| `POST /videos/:id/reprocess` | 202 vídeo | 409 `NOT_REPROCESSABLE`, 410 `EXPIRED` |
+| `DELETE /videos/:id` | 204 | 409 `VIDEO_ACTIVE` |
+| `GET /videos/events` | 200 `text/event-stream` | 401 |
+
+- `POST /videos`: `filename` (1 a 255), `sizeBytes` ≤ `MAX_VIDEO_BYTES` (2 GB), `contentType`
+  começando com `video/`, `fps` de 0.1 a 5 (padrão 1), `frameFormat` `PNG`/`JPEG` (padrão `JPEG`).
+  O nome do arquivo só é guardado, nunca vira caminho.
+- `GET /videos`: paginação por keyset sobre `(created_at, id)`, cursor opaco (base64url), `limit`
+  de 1 a 100 (padrão 20), filtro opcional por `status`. Usa o índice
+  `(user_id, created_at desc)`.
+- Toda consulta filtra por `user_id` do token.
+
+## 7. Upload multipart
+
+- Sempre multipart, inclusive para arquivo pequeno (uma parte só), para haver um único caminho.
+- Partes de 16 MiB (2 GB → até 128 partes). `POST /videos` cria o vídeo em `PENDING_UPLOAD`,
+  inicia o multipart em `uploads/{userId}/{videoId}/source`, guarda o `upload_id` e devolve todas
+  as URLs de `UploadPart` (15 min).
+- O navegador envia as partes e lê o `ETag` de cada uma (o CORS do bucket já o expõe).
+- `POST /videos/:id/complete` recebe `parts: [{ partNumber, etag }]`:
+  - vídeo já em `QUEUED` ou além → 200 com o estado atual, sem nova linha na outbox;
+  - `CompleteMultipartUpload` falha porque o multipart não existe mais → 409 `UPLOAD_EXPIRED`
+    (a varredura leva a `ABANDONED`);
+  - `HEAD` com tamanho diferente do declarado → apaga o objeto, vídeo vai para `FAILED` com
+    `error_code = SIZE_MISMATCH`, 422;
+  - senão, numa transação: `QUEUED`, `queued_at = now()`,
+    `expires_at = LastModified do source + 7 dias`, linha na outbox com `cmd.video.process`.
+
+## 8. Máquina de estados
+
+| De | Gatilho | Para | Efeito |
+|---|---|---|---|
+| `PENDING_UPLOAD` | `complete` válido | `QUEUED` | §7 |
+| `PENDING_UPLOAD` | `complete` com tamanho divergente | `FAILED` | `SIZE_MISMATCH` |
+| `PENDING_UPLOAD` | 24 h sem `complete` | `ABANDONED` | aborta o multipart |
+| `QUEUED` | `evt.video.processing-started` | `PROCESSING` | `started_at` |
+| `QUEUED`, `PROCESSING` | `evt.video.completed` | `COMPLETED` | resultado, `completed_at` |
+| `QUEUED`, `PROCESSING` | `evt.video.failed` | `FAILED` | `error_code`, `error_message` |
+| `FAILED`, `COMPLETED` | reprocessamento antes de `expires_at` | `QUEUED` | §9 |
+| `FAILED`, `COMPLETED` | `expires_at` vencido | `EXPIRED` | varredura |
+
+- **Evento de execução anterior**: evento com `occurredAt` < `queued_at` do vídeo é descartado.
+  Isso cobre a reentrega atrasada de um `evt.video.completed` de antes de um reprocessamento.
+  Premissa: relógios do worker e da API sincronizados por NTP no mesmo cluster.
+- Qualquer outra transição inválida é descartada e registrada em log (ex.: `processing-started`
+  depois de `COMPLETED`).
+- Evento para um `videoId` que não existe (vídeo excluído) recebe ack e vai para o log.
+
+## 9. Reprocessamento
+
+`POST /videos/:id/reprocess` com `fps` e `frameFormat` opcionais (padrão: os atuais):
+
+- Aceito em `FAILED` ou `COMPLETED` com `now()` < `expires_at`; recusado (409
+  `NOT_REPROCESSABLE`) em `FAILED` por `SIZE_MISMATCH`, porque o source foi apagado.
+- Numa transação: `QUEUED`, `queued_at = now()`, `reprocess_count + 1`, limpa resultado e erro,
+  nova linha na outbox (`messageId` novo, mesmas chaves de saída).
+- `expires_at` não muda: continua ancorado no source.
+
+## 10. Mensageria
+
+**Outbox relay** (§4): publica em `scyther.events` com a routing key da linha, propriedades AMQP
+do [README dos contratos](../../contracts/README.md) e `traceparent` gravado em `outbox.headers`
+na hora do `complete`/`reprocess`. Só marca `published_at` depois do confirm.
+
+**Consumidor do inbox** (`scyther-api.inbox`):
+
+- Decodifica o envelope ignorando campos desconhecidos. Mensagem malformada → DLQ direto.
+- Numa transação: `INSERT INTO processed_events … ON CONFLICT DO NOTHING`; se já existia, só ack.
+  Senão aplica a máquina de estados e faz commit; depois publica o status no Redis (§11) e dá ack.
+- Falha de infraestrutura (Postgres fora): tentativas contadas no header `x-api-attempt`
+  (ausente = 1), corpo republicado intacto em `scyther-api.inbox.retry.5s` e depois `.retry.30s`
+  com confirm; depois de 3 tentativas, `scyther-api.inbox.dlq`. O `attempt` do envelope é do
+  worker e não é usado aqui.
+
+## 11. SSE
+
+`GET /videos/events`:
+
+- Ao mudar um status, o consumidor (ou caso de uso) publica o resumo do vídeo em
+  `user:{userId}:videos` no Redis. Esse canal é interno da API, fora dos contratos do worker.
+- A conexão assina `user:{userId}:videos` e o `video:{id}:progress` de cada vídeo do usuário em
+  `QUEUED` ou `PROCESSING`. Passa a assinar o progresso quando chega um status ativo e deixa de
+  assinar quando o vídeo termina.
+- Ao conectar, manda um snapshot com o último progresso (`GET video:{id}:progress`) dos vídeos
+  ativos.
+- Eventos `event: status` e `event: progress`, com `id`; heartbeat (comentário) a cada 15 s.
+- Se o Redis cair, só o tempo real se perde; o estado continua certo no PostgreSQL.
+
+## 12. Jobs
+
+Cada um com advisory lock próprio e intervalo configurável:
+
+| Job | Regra | Padrão |
+|---|---|---|
+| Abandonados | `PENDING_UPLOAD` com `created_at` há mais de 24 h → `ABANDONED`, aborta o multipart | 24 h |
+| Expirados | `COMPLETED`/`FAILED` com `expires_at` vencido → `EXPIRED` | — |
+| QUEUED parado | `QUEUED` sem `processing-started` há mais de N min → nova linha na outbox (`messageId` novo) | 30 min |
+| Limpeza | apaga linhas da outbox publicadas e de `processed_events` com mais de N dias | 7 dias |
+
+O limiar de 30 min fica acima do pior backlog esperado na demo, para o pico do k6 não disparar
+republicação em massa. Uma duplicata eventual é inofensiva (chaves determinísticas, ADR 0006).
+
+## 13. Dados
+
+Migration `005`:
+
+- `videos.upload_id text` (id do multipart).
+- `videos.attempts` renomeada para `reprocess_count`: conta reprocessamentos, não tentativas
+  do worker (ver [GLOSSARY](../../../GLOSSARY.md)).
+
+## 14. DELETE
+
+- `QUEUED` ou `PROCESSING` → 409 `VIDEO_ACTIVE`.
+- Nos outros estados: apaga source, zip e thumb no S3 (ignora os que não existem), aborta o
+  multipart se estiver em `PENDING_UPLOAD` e apaga a linha (hard delete).
+
+## 15. Configuração
+
+Além de `DATABASE_URL` e `PORT`: `JWT_SECRET`, `JWT_TTL_SECONDS` (3600), `AMQP_URL`,
+`AMQP_PREFETCH`, `REDIS_URL`, `S3_ENDPOINT` (opcional), `S3_PUBLIC_ENDPOINT` (opcional),
+`S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`, `MAX_VIDEO_BYTES` (2 GB), `UPLOAD_PART_BYTES` (16 MiB),
+`LOGIN_LIMIT_PER_IP` (10), `LOGIN_LIMIT_PER_EMAIL` (5), `LOGIN_WINDOW_SECONDS` (900),
+`STUCK_QUEUED_MINUTES` (30), `ABANDON_AFTER_HOURS` (24), `RETENTION_DAYS` (7),
+`OTEL_EXPORTER_OTLP_ENDPOINT` (opcional).
+
+O `S3_PUBLIC_ENDPOINT` existe porque a URL pré-assinada é assinada com o host: no compose a API
+fala com `s3:9000`, mas o navegador precisa de uma URL assinada para `localhost:9000` (o RustFS só
+aceita path-style). As chamadas da API usam um cliente; o presign usa outro, apontado para o
+endpoint público.
+
+## 16. Observabilidade
+
+- OTel desde a primeira fatia: SDK, propagação W3C no HTTP e no AMQP (`traceparent` na outbox e
+  lido no consumidor).
+- Sem `@elysiajs/opentelemetry`: ele traz o `@opentelemetry/sdk-node` 0.200, que o Trivy reprova.
+  A instrumentação HTTP é feita com `sdk-trace-node` + exportador OTLP diretamente, como no
+  notification.
+- Métricas de negócio, adicionadas na fatia em que surgem: vídeos solicitados, concluídos e
+  falhos; linhas pendentes na outbox; eventos descartados por motivo; conexões SSE abertas.
+- Log de acesso nunca grava query string nem header `Authorization`.
+
+## 17. Testes
+
+Dois pontos de apoio, e só eles:
+
+- **Aplicação composta**: `createApp(config)` monta HTTP, relay, consumidor e jobs contra
+  Postgres, RabbitMQ, Redis e S3 compatível reais (testcontainers). O teste entra por HTTP
+  (`handle`), por evento publicado na exchange e por `PUBLISH` de progresso, e observa a resposta,
+  o `cmd.video.process` numa fila de teste e o stream SSE. Os jobs têm `runOnce()`, e o tempo vem
+  de um `Clock` injetado.
+- **Máquina de estados pura**: testes de tabela de status × gatilho, inclusive descartes.
+
+Não há testes separados de adapters nem de casos de uso com fakes: a aplicação composta cobre os
+dois sem prender o teste à implementação.
+- Contrato: o `cmd.video.process` montado pela API valida contra o schema; os `examples/` dos
+  eventos passam pelo handler real.
+- Gate de cobertura de 80%.
+
+## 18. Fatias
+
+Cada fatia é um PR para a `main` da `scyther-api`, nesta ordem:
+
+| # | Fatia | Fecha |
+|---|---|---|
+| 0 | OTel mínimo e propagação W3C | trace |
+| 1 | Auth: register, login, `/me`, guard JWT | §5 |
+| 2 | `POST /videos` e `complete` com outbox | §7 |
+| 3 | Outbox relay | §10 |
+| 4 | Consumidor do inbox e máquina de estados | §8, §10 |
+| 5 | Listagem, detalhe e download | caminho principal ponta a ponta |
+| 6 | SSE | §11 |
+| 7 | Jobs | §12 |
+| 8 | Reprocessamento, thumbnail, DELETE, rate limit do login | §9, §14, §5 |

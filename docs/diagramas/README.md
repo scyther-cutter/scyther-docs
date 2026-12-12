@@ -192,7 +192,7 @@ classDiagram
         +number durationSeconds
         +ErrorCode errorCode
         +string errorMessage
-        +number attempts
+        +number reprocessCount
         +Date queuedAt
         +Date startedAt
         +Date completedAt
@@ -201,7 +201,7 @@ classDiagram
         +start() void
         +complete(result: ProcessingResult) void
         +fail(code: ErrorCode, message: string) void
-        +retry(fps?: number) OutboxMessage
+        +reprocess(fps?: number, frameFormat?: FrameFormat) OutboxMessage
         +expire() void
         +abandon() void
         +canTransitionTo(next: VideoStatus) boolean
@@ -228,8 +228,11 @@ classDiagram
         <<enumeration>>
         INVALID_MEDIA
         TOO_LONG
+        TOO_LARGE
+        SOURCE_NOT_FOUND
         FFMPEG_ERROR
         STORAGE_ERROR
+        SIZE_MISMATCH
     }
 
     class ProcessingResult {
@@ -295,7 +298,7 @@ classDiagram
     class CompleteVideoUpload { +execute(userId, videoId, parts) Video }
     class ListVideos { +execute(userId, filter, page) Page }
     class GetVideoDownloadUrl { +execute(userId, videoId) URL }
-    class RetryVideo { +execute(userId, videoId, fps) Video }
+    class ReprocessVideo { +execute(userId, videoId, fps, frameFormat) Video }
     class DeleteVideo { +execute(userId, videoId) void }
     class HandleVideoEvent { +execute(envelope) void }
     class RelayOutbox { +run() void }
@@ -328,8 +331,8 @@ classDiagram
     ListVideos --> ProgressStore
     GetVideoDownloadUrl --> VideoRepository
     GetVideoDownloadUrl --> ObjectStorage
-    RetryVideo --> VideoRepository
-    RetryVideo --> OutboxRepository
+    ReprocessVideo --> VideoRepository
+    ReprocessVideo --> OutboxRepository
     DeleteVideo --> VideoRepository
     DeleteVideo --> ObjectStorage
     HandleVideoEvent --> ProcessedEventRepository
@@ -569,8 +572,8 @@ stateDiagram-v2
     QUEUED --> QUEUED : varredura republica (parado há X min)
     PROCESSING --> COMPLETED : evt.video.completed
     PROCESSING --> FAILED : evt.video.failed (definitivo)
-    FAILED --> QUEUED : retry pelo usuário
-    COMPLETED --> QUEUED : reprocessar com outro FPS
+    FAILED --> QUEUED : reprocessamento
+    COMPLETED --> QUEUED : reprocessamento (ex.: outro FPS)
     COMPLETED --> EXPIRED : expires_at vencido
     FAILED --> EXPIRED : expires_at vencido
     ABANDONED --> [*]
@@ -721,7 +724,7 @@ sequenceDiagram
 
     EX->>A: evt.video.failed → status FAILED (error_code, mensagem amigável)
     EX->>N: evt.video.failed → e-mail de falha
-    Note over A: usuário pode chamar POST /videos/:id/retry até expirar
+    Note over A: usuário pode chamar POST /videos/:id/reprocess até expirar
 ```
 
 ## 11. Topologia do RabbitMQ
@@ -797,6 +800,7 @@ erDiagram
         text frame_format "PNG | JPEG"
         text status
         text source_key
+        text upload_id
         text zip_key
         bigint zip_size_bytes
         text thumbnail_key
@@ -804,7 +808,7 @@ erDiagram
         numeric duration_seconds
         text error_code
         text error_message
-        int attempts
+        int reprocess_count
         timestamptz queued_at
         timestamptz started_at
         timestamptz completed_at

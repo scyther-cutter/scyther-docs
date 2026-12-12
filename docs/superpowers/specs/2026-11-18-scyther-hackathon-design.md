@@ -137,9 +137,9 @@ web ──GET /videos/:id/download──▶ api (checa dono) → 302 para URL pr
 ```
 PENDING_UPLOAD ──complete──▶ QUEUED ──started──▶ PROCESSING ──completed──▶ COMPLETED ──ttl──▶ EXPIRED
       │                         ▲                    │
-      └─(sem complete em 24h)─▶ ABANDONED            └──failed (esgotou retries)──▶ FAILED ──retry pelo usuário──▶ QUEUED
+      └─(sem complete em 24h)─▶ ABANDONED            └──failed (esgotou retries)──▶ FAILED ──reprocessamento──▶ QUEUED
                                                                                         └──ttl──▶ EXPIRED
-COMPLETED ──reprocessar com outro FPS (antes de expirar)──▶ QUEUED
+COMPLETED ──reprocessamento, ex.: outro FPS (antes de expirar)──▶ QUEUED
 ```
 
 - Transições inválidas ou fora de ordem (evento antigo chegando depois) são ignoradas e
@@ -225,7 +225,7 @@ Endpoints:
 | `GET /videos/:id` | Detalhe + último progresso (Redis) |
 | `GET /videos/:id/download` | 302 para URL pré-assinada do zip |
 | `GET /videos/:id/thumbnail` | 302 para URL pré-assinada da miniatura |
-| `POST /videos/:id/retry` | Reenfileira vídeo `FAILED` |
+| `POST /videos/:id/reprocess` | Reprocessa vídeo `FAILED` ou `COMPLETED` antes de expirar, com `fps`/`frameFormat` opcionais ([design da API](2026-12-12-scyther-api-design.md) §9) |
 | `DELETE /videos/:id` | Remove vídeo e artefatos |
 | `GET /videos/events` | SSE: progresso e mudanças de status dos vídeos do usuário |
 | `GET /health`, `/metrics` | Operação |
@@ -275,7 +275,7 @@ Endpoints:
 - `users` (id, name, email único, password_hash, created_at)
 - `videos` (id, user_id, original_filename, content_type, size_bytes, fps, status,
   frame_format, source_key, zip_key, zip_size_bytes, thumbnail_key, frame_count, duration_seconds,
-  error_code, error_message, attempts, queued_at, started_at, completed_at, expires_at,
+  error_code, error_message, reprocess_count, upload_id, queued_at, started_at, completed_at, expires_at,
   created_at, updated_at); índice `(user_id, created_at desc)` e `(status, updated_at)`
 - `outbox` (id, message_id, routing_key, payload jsonb, headers jsonb, created_at,
   published_at)
@@ -287,7 +287,7 @@ login, idempotência do notifier.
 **S3**: bucket privado; `uploads/` e `outputs/` com lifecycle de 7 dias contados da criação
 do objeto (regra nativa do S3). O worker **não** apaga o vídeo original: ele fica disponível
 para reprocessar (falha ou outro FPS) enquanto não expira. Um job da API marca como `EXPIRED`
-os vídeos com `expires_at` vencido (`COMPLETED` ou `FAILED`), e `retry` só é aceito antes
+os vídeos com `expires_at` vencido (`COMPLETED` ou `FAILED`), e o reprocessamento só é aceito antes
 disso. Uploads incompletos de multipart são abortados por lifecycle em 1 dia. CORS liberado só
 para a origem do front. Local: MinIO.
 
