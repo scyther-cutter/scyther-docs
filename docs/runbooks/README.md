@@ -25,3 +25,14 @@ kubectl -n scyther port-forward svc/prometheus 9090:80               # Prometheu
 
 No compose: RabbitMQ em http://localhost:15672, Grafana em http://localhost:3001, Prometheus em
 http://localhost:9090.
+
+Os comandos que falam com o RabbitMQ leem as credenciais de `RABBITMQ_USER` e `RABBITMQ_PASSWORD`.
+No cluster, a senha é gerada pelo `scyther-infra` e fica na `AMQP_URL` do Secret:
+
+```sh
+export RABBITMQ_USER=scyther
+export RABBITMQ_PASSWORD=$(kubectl -n scyther get secret scyther-secrets -o jsonpath='{.data.AMQP_URL}' \
+  | base64 -d | sed -E 's#^amqp://[^:]+:([^@]+)@.*#\1#')
+```
+
+No compose, use o usuário e a senha da tabela de endereços do README do `scyther-chart`.

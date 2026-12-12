@@ -21,7 +21,7 @@ parado.
 2. A fila tem consumidores?
 
    ```sh
-   curl -s -u scyther:scyther http://localhost:15672/api/queues/%2F/scyther-worker.process \
+   curl -s -u "$RABBITMQ_USER:$RABBITMQ_PASSWORD" http://localhost:15672/api/queues/%2F/scyther-worker.process \
      | python3 -c "import json,sys;q=json.load(sys.stdin);print('prontas',q.get('messages_ready'),'consumidores',q.get('consumers'))"
    ```
 
