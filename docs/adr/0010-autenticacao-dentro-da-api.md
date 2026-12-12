@@ -15,5 +15,7 @@ Cadastro e login ficam na própria `scyther-api`: senha com argon2id (`Bun.passw
 
 - Sem recuperação de senha, OAuth ou MFA (não-objetivos).
 - Sem refresh token, o usuário faz login de novo a cada hora.
+- O token vai sempre no header `Authorization: Bearer`, inclusive no SSE (ver [ADR 0008](0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md)). Nenhum token em URL.
+- Alternativas para o SSE descartadas: token na query string (vaza em logs), cookie httpOnly (exige proxy no dev e mitigação de CSRF) e ticket de uso único no Redis (endpoint a mais).
 
 Ver §5.7 e §8 do [design](../superpowers/specs/2026-11-18-scyther-hackathon-design.md).
