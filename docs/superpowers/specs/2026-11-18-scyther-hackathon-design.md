@@ -186,7 +186,7 @@ Camada por camada, para documentar e demonstrar:
 6. **Idempotência**: chaves de saída determinísticas (`outputs/{userId}/{videoId}/...`),
    reprocessar sobrescreve o mesmo resultado; a API registra `messageId` em
    `processed_events` e aplica a máquina de estados.
-7. **Varredura**: job periódico na API republica vídeos em `QUEUED` há mais de X minutos sem
+7. **Varredura**: job periódico na API republica vídeos em `QUEUED` há mais de 30 minutos sem
    `processing-started` (rede de segurança) e marca `ABANDONED` os uploads não concluídos.
 
 ### 5.6 Worker Go
@@ -318,7 +318,8 @@ código no chart:
   (histograma), frames por vídeo, profundidade das filas e DLQ, réplicas de worker.
 - Dashboard "Scyther — Operação" com o painel do pico (fila × réplicas × concluídos) usado no
   vídeo.
-- Alertas: DLQ > 0, taxa de falha > X%, fila parada.
+- Alertas: DLQ > 0, taxa de falha > 20%, fila parada, outbox pendente. Limiares e justificativas
+  em [`docs/observabilidade/slos.md`](../../observabilidade/slos.md).
 
 ### 5.13 Qualidade e testes
 
