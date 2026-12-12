@@ -40,7 +40,12 @@ O procedimento de retomada está no runbook [Sessão do AWS Academy expirada](..
 | **Ambiente completo** | a medir | idem |
 | Crédito restante para ensaios e gravação | a medir | Painel do Learner Lab |
 
-## Dimensionamento atual do chart (a validar com as cotas)
+## Dimensionamento atual (a validar com as cotas)
+
+O [`scyther-infra`](https://github.com/scyther-cutter/scyther-infra) cria, por padrão, um node
+group `t3.large` com 2 a 4 nós (3 no início), RDS `db.t3.micro` e um NLB para o ingress. O teto
+do KEDA no values gerado é 4 réplicas. Ao medir as cotas, ajuste `node_instance_type`,
+`node_min`/`node_desired`/`node_max` e `worker_max_replicas` no Terraform.
 
 Valores de `scyther-chart/charts/scyther/values.yaml` hoje:
 
