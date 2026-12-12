@@ -20,5 +20,6 @@ Status: `accepted` = decidida pela equipe; `proposed` = decisão tomada no desig
 | [0012](0012-zip-sem-compressao-em-streaming-para-o-s3.md) | Zip sem compressão, em streaming para o S3 | accepted |
 | [0013](0013-implantacao-moldada-pelo-aws-academy.md) | Implantação moldada pelo AWS Academy | proposed |
 | [0014](0014-e-mail-via-mailpit-com-smtp-configuravel.md) | E-mail via Mailpit, com SMTP real configurável | proposed |
+| [0015](0015-confianca-na-rede-interna-do-cluster.md) | Confiança na rede interna do cluster, sem assinar mensagens | proposed |
 
 Novas ADRs seguem a numeração sequencial (`NNNN-slug.md`) e entram nesta tabela.
