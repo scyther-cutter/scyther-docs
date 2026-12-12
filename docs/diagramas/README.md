@@ -192,7 +192,7 @@ classDiagram
         +number durationSeconds
         +ErrorCode errorCode
         +string errorMessage
-        +number attempts
+        +number reprocessCount
         +Date queuedAt
         +Date startedAt
         +Date completedAt
@@ -228,8 +228,11 @@ classDiagram
         <<enumeration>>
         INVALID_MEDIA
         TOO_LONG
+        TOO_LARGE
+        SOURCE_NOT_FOUND
         FFMPEG_ERROR
         STORAGE_ERROR
+        SIZE_MISMATCH
     }
 
     class ProcessingResult {
@@ -797,6 +800,7 @@ erDiagram
         text frame_format "PNG | JPEG"
         text status
         text source_key
+        text upload_id
         text zip_key
         bigint zip_size_bytes
         text thumbnail_key
@@ -804,7 +808,7 @@ erDiagram
         numeric duration_seconds
         text error_code
         text error_message
-        int attempts
+        int reprocess_count
         timestamptz queued_at
         timestamptz started_at
         timestamptz completed_at

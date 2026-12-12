@@ -275,7 +275,7 @@ Endpoints:
 - `users` (id, name, email único, password_hash, created_at)
 - `videos` (id, user_id, original_filename, content_type, size_bytes, fps, status,
   frame_format, source_key, zip_key, zip_size_bytes, thumbnail_key, frame_count, duration_seconds,
-  error_code, error_message, attempts, queued_at, started_at, completed_at, expires_at,
+  error_code, error_message, reprocess_count, upload_id, queued_at, started_at, completed_at, expires_at,
   created_at, updated_at); índice `(user_id, created_at desc)` e `(status, updated_at)`
 - `outbox` (id, message_id, routing_key, payload jsonb, headers jsonb, created_at,
   published_at)
