@@ -252,8 +252,17 @@ endpoint público.
 
 ## 17. Testes
 
-- Unitários do domínio (máquina de estados, regras) e dos casos de uso com fakes das portas.
-- Integração com testcontainers: Postgres (já existe), RabbitMQ, Redis e um S3 compatível.
+Dois pontos de apoio, e só eles:
+
+- **Aplicação composta**: `createApp(config)` monta HTTP, relay, consumidor e jobs contra
+  Postgres, RabbitMQ, Redis e S3 compatível reais (testcontainers). O teste entra por HTTP
+  (`handle`), por evento publicado na exchange e por `PUBLISH` de progresso, e observa a resposta,
+  o `cmd.video.process` numa fila de teste e o stream SSE. Os jobs têm `runOnce()`, e o tempo vem
+  de um `Clock` injetado.
+- **Máquina de estados pura**: testes de tabela de status × gatilho, inclusive descartes.
+
+Não há testes separados de adapters nem de casos de uso com fakes: a aplicação composta cobre os
+dois sem prender o teste à implementação.
 - Contrato: o `cmd.video.process` montado pela API valida contra o schema; os `examples/` dos
   eventos passam pelo handler real.
 - Gate de cobertura de 80%.

@@ -24,6 +24,9 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 - Erros `{ error: { code, message } }`; vídeo de outro usuário → 404.
 - Nenhum token em URL; log de acesso sem query string nem `Authorization`.
 - Cobertura ≥ 80% (`bun test`).
+- Testes só por dois pontos de apoio: a aplicação composta (`createApp` com containers reais,
+  `Clock` injetado, `runOnce()` nos jobs) e a máquina de estados pura. Sem testes de adapter
+  isolado nem de caso de uso com fakes.
 - `contracts/` sincronizado com o `scyther-docs` (`make sync-contracts`, `make check-contracts`).
 
 ## Review Focus
@@ -67,7 +70,8 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 - [ ] Guard Bearer que injeta `userId`; 401 sem token, token inválido ou expirado.
 - [ ] `GET /me`.
 - [ ] Formato de erro padrão num handler `onError` global.
-- [ ] Testes unitários dos casos de uso com fakes; integração do repositório com testcontainers.
+- [ ] `createApp(config)` e o harness de teste com containers (Postgres, RabbitMQ, Redis, S3) e
+      `Clock` injetável; testes de cadastro, login e `/me` por HTTP.
 - [ ] PR `feat(api): add user registration and login`.
 
 ### Fatia 2: Criar vídeo e `complete`
@@ -88,7 +92,8 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
       objeto e vai para `FAILED`; caminho feliz grava status, `queued_at`, `expires_at` e outbox
       com `traceparent` numa transação.
 - [ ] Teste de contrato: payload do `cmd.video.process` valida contra o schema.
-- [ ] Integração com S3 compatível (container) para multipart, presign e HEAD.
+- [ ] Testes pela aplicação composta: upload real das partes nas URLs pré-assinadas, `complete`
+      e o `cmd` lido de uma fila de teste.
 - [ ] PR `feat(api): create videos with presigned multipart upload`.
 
 ### Fatia 3: Outbox relay
