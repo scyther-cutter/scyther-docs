@@ -189,13 +189,31 @@ na hora do `complete`/`reprocess`. Só marca `published_at` depois do confirm.
 
 - Ao mudar um status, o consumidor (ou caso de uso) publica o resumo do vídeo em
   `user:{userId}:videos` no Redis. Esse canal é interno da API, fora dos contratos do worker.
+- O aviso só diz qual vídeo mudou: a conexão lê o vídeo no PostgreSQL e envia o status atual. Assim,
+  um aviso atrasado de outra réplica não faz o status voltar. O mesmo status pode chegar duas vezes.
 - A conexão assina `user:{userId}:videos` e o `video:{id}:progress` de cada vídeo do usuário em
   `QUEUED` ou `PROCESSING`. Passa a assinar o progresso quando chega um status ativo e deixa de
   assinar quando o vídeo termina.
-- Ao conectar, manda um snapshot com o último progresso (`GET video:{id}:progress`) dos vídeos
-  ativos.
-- Eventos `event: status` e `event: progress`, com `id`; heartbeat (comentário) a cada 15 s.
-- Se o Redis cair, só o tempo real se perde; o estado continua certo no PostgreSQL.
+- Cada réplica tem uma única conexão Redis de assinatura, compartilhada pelos SSE abertos nela. Se
+  ela cair, a API abre outra e refaz as assinaturas, porque o cliente do Bun não as refaz. Um `PING`
+  a cada 15 s descobre a conexão que caiu sem avisar.
+- Quando a assinatura passa a valer, manda `event: ready` e um snapshot com o último progresso
+  (`GET video:{id}:progress`) dos vídeos ativos. Os dois se repetem na mesma conexão quando o Redis
+  volta de uma queda.
+- O front consulta `GET /videos` a cada `ready`, porque não há replay por `Last-Event-ID`: o que
+  mudou antes dele não chega pelo SSE.
+- Eventos com `id`; heartbeat (comentário) a cada 15 s:
+
+  | Evento | `data` |
+  |---|---|
+  | `ready` | `{}` |
+  | `status` | o vídeo, no formato de `GET /videos` |
+  | `progress` | `{ videoId, percent, updatedAt }` |
+
+- O `idleTimeout` do servidor é de 60 s. O padrão do Bun (10 s) fecharia a conexão antes do heartbeat.
+- A API encerra a conexão no SIGTERM e quando não consegue ler os vídeos no banco. O front reconecta.
+- Se o Redis cair, só o tempo real se perde; o estado continua certo no PostgreSQL. O SSE fica
+  aberto, só com heartbeats.
 
 ## 12. Jobs
 
