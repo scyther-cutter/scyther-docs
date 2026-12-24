@@ -44,9 +44,6 @@ medidos no Learner Lab. Até lá, os SLOs abaixo usam as medições locais como 
 retornou 3; ao religar o worker, voltou a vazio. A expressão anterior ("nenhum job terminou em
 10 min") daria falso positivo com um vídeo de 30 min ocupando todos os slots.
 
-`ScytherOutboxPendente` depende de a API expor `scyther_api_outbox_oldest_pending_seconds` (gauge
-com a idade da linha mais antiga sem `published_at`, issue #31). Até lá a regra existe e não dispara.
-
 ## Parâmetros da varredura (§5.5 item 7)
 
 | Parâmetro | Valor | Justificativa |
