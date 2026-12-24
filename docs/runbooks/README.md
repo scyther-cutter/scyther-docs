@@ -10,8 +10,8 @@ no ambiente local. Painéis citados são do dashboard **Scyther — Operação**
 |---|---|---|
 | [Mensagens na DLQ](dlq.md) | `ScytherMensagensNaDLQ`, `ScytherTaxaDeFalhaAlta`, `ScytherEmailsNaoEnviados` | Sim, no compose em 2026-12-12 (S3 fora → DLQ → reenvio) |
 | [Fila parada](stalled-queue.md) | `ScytherFilaParada` | Sim, no compose em 2026-12-12 (worker parado) |
-| [Vídeos presos em QUEUED ou PROCESSING](stuck-videos.md) | — | Não: depende da API (issues #19 e #22) |
-| [Outbox pendente](outbox-backlog.md) | `ScytherOutboxPendente` | Não: depende da API (issue #18) |
+| [Vídeos presos em QUEUED ou PROCESSING](stuck-videos.md) | — | Ainda não |
+| [Outbox pendente](outbox-backlog.md) | `ScytherOutboxPendente` | Ainda não. O alerta depende de uma métrica da API (issue #31) |
 | [Sessão do AWS Academy expirada](academy-session.md) | — | Não: precisa do Learner Lab ([aws-academy.md](../infra/aws-academy.md)) |
 | [Plano B: demo no compose local](plan-b-compose.md) | — | Sim, em 2026-12-12 (stack completa + k6 com 40 pedidos) |
 

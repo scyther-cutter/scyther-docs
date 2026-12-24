@@ -45,13 +45,13 @@ retornou 3; ao religar o worker, voltou a vazio. A expressão anterior ("nenhum 
 10 min") daria falso positivo com um vídeo de 30 min ocupando todos os slots.
 
 `ScytherOutboxPendente` depende de a API expor `scyther_api_outbox_oldest_pending_seconds` (gauge
-com a idade da linha mais antiga sem `published_at`). Até lá a regra existe e não dispara.
+com a idade da linha mais antiga sem `published_at`, issue #31). Até lá a regra existe e não dispara.
 
 ## Parâmetros da varredura (§5.5 item 7)
 
 | Parâmetro | Valor | Justificativa |
 |---|---|---|
-| `STUCK_QUEUED_MINUTES` | 30 | O pior caso legítimo de espera na fila é um pico de 200 vídeos de referência, ~10 min com 6 réplicas. 30 min dá 3× de margem e evita o anti-objetivo da API de republicar em massa durante o k6. Republicar é seguro pela idempotência (ADR 0006), então o custo de um falso positivo é só trabalho repetido |
+| `STUCK_QUEUED_MINUTES` | 30 | Conta da publicação do último pedido. O pior caso legítimo de espera na fila é um pico de 200 vídeos de referência, ~10 min com 6 réplicas. 30 min dá 3× de margem e evita o anti-objetivo da API de republicar em massa durante o k6. Republicar é seguro pela idempotência (ADR 0006), então o custo de um falso positivo é só trabalho repetido |
 | `ABANDON_AFTER_HOURS` | 24 | Mesmo prazo do lifecycle que aborta multipart incompleto (1 dia, ADR 0009): depois disso as partes já não existem |
 | `RETENTION_DAYS` | 7 | Lifecycle de `uploads/` e `outputs/` (ADR 0009) |
-| Intervalo da varredura | 1 min | Barato (consultas indexadas por `(status, updated_at)`) e mantém o atraso de detecção pequeno perto dos limiares acima |
+| `SWEEP_INTERVAL_MS` | 60000 (1 min) | Barato (as consultas de vídeos filtram por `status`, coberto pelo índice `(status, updated_at)`, e as tabelas da limpeza guardam só 7 dias) e mantém o atraso de detecção pequeno perto dos limiares acima |
