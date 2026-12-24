@@ -232,8 +232,9 @@ Endpoints:
 
 - Validação com Zod; OpenAPI gerado pelo Elysia (Swagger em `/docs`).
 - Senhas com `Bun.password` (argon2id).
-- JWT HS256 como na ADR 0004, expiração de 1h. O SSE recebe o token por query string,
-  porque `EventSource` não envia header.
+- JWT HS256 com expiração de 1h ([ADR 0010](../../adr/0010-autenticacao-dentro-da-api.md)). O token
+  vai sempre em `Authorization: Bearer`, inclusive no SSE: o front usa `fetch`, porque o `EventSource`
+  não envia header ([ADR 0008](../../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md)).
 - Toda consulta filtra por `user_id` do token (um usuário nunca vê vídeo de outro).
 
 ### 5.8 Notifier (Bun)
