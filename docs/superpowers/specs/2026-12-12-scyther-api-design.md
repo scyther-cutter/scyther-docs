@@ -217,17 +217,28 @@ na hora do `complete`/`reprocess`. Só marca `published_at` depois do confirm.
 
 ## 12. Jobs
 
-Cada um com advisory lock próprio e intervalo configurável:
+Cada um com advisory lock próprio. O intervalo é o mesmo para todos (`SWEEP_INTERVAL_MS`, 1 min), e a
+primeira rodada só acontece depois dele, para a API que acabou de voltar consumir antes os eventos
+acumulados:
 
 | Job | Regra | Padrão |
 |---|---|---|
 | Abandonados | `PENDING_UPLOAD` com `created_at` há mais de 24 h → `ABANDONED`, aborta o multipart | 24 h |
 | Expirados | `COMPLETED`/`FAILED` com `expires_at` vencido → `EXPIRED` | — |
-| QUEUED parado | `QUEUED` sem `processing-started` há mais de N min → nova linha na outbox (`messageId` novo) | 30 min |
+| QUEUED parado | `QUEUED` sem `processing-started`, com o último pedido publicado há mais de N min → nova linha na outbox (`messageId` novo) | 30 min |
 | Limpeza | apaga linhas da outbox publicadas e de `processed_events` com mais de N dias | 7 dias |
 
 O limiar de 30 min fica acima do pior backlog esperado na demo, para o pico do k6 não disparar
 republicação em massa. Uma duplicata eventual é inofensiva (chaves determinísticas, ADR 0006).
+
+- **O prazo conta da publicação do último pedido**, não da entrada em `QUEUED`. Um pedido que ainda
+  está na outbox não é refeito. Sem isso, uma queda longa do RabbitMQ terminaria com todos os vídeos
+  na fila pedidos em dobro.
+- **O reenvio não muda o `queued_at`**, senão os eventos do pedido original seriam descartados como de
+  execução anterior (§8). Ele atualiza o `updated_at`.
+- **O multipart é abortado antes da mudança para `ABANDONED`**, para uma falha do S3 ser tentada de novo
+  na rodada seguinte. Uma confirmação que perde para a varredura responde 409 `UPLOAD_EXPIRED`.
+- Cada rodada trata até 100 vídeos por job, dos mais antigos aos mais novos. A limpeza não tem limite.
 
 ## 13. Dados
 
@@ -249,8 +260,8 @@ Além de `DATABASE_URL` e `PORT`: `JWT_SECRET`, `JWT_TTL_SECONDS` (3600), `AMQP_
 `AMQP_PREFETCH`, `REDIS_URL`, `S3_ENDPOINT` (opcional), `S3_PUBLIC_ENDPOINT` (opcional),
 `S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`, `MAX_VIDEO_BYTES` (2 GB), `UPLOAD_PART_BYTES` (16 MiB),
 `LOGIN_LIMIT_PER_IP` (10), `LOGIN_LIMIT_PER_EMAIL` (5), `LOGIN_WINDOW_SECONDS` (900),
-`STUCK_QUEUED_MINUTES` (30), `ABANDON_AFTER_HOURS` (24), `RETENTION_DAYS` (7),
-`OTEL_EXPORTER_OTLP_ENDPOINT` (opcional).
+`SWEEP_INTERVAL_MS` (60000), `STUCK_QUEUED_MINUTES` (30), `ABANDON_AFTER_HOURS` (24),
+`RETENTION_DAYS` (7), `OTEL_EXPORTER_OTLP_ENDPOINT` (opcional).
 
 O `S3_PUBLIC_ENDPOINT` existe porque a URL pré-assinada é assinada com o host: no compose a API
 fala com `s3:9000`, mas o navegador precisa de uma URL assinada para `localhost:9000` (o RustFS só
