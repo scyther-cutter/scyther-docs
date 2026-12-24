@@ -13,6 +13,8 @@ outbox, inbox, SSE e jobs.
 `@aws-sdk/s3-request-presigner`, `amqplib`, `RedisClient` do Bun, `jose`, `@lucas-pmelo/logger`,
 OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxfmt.
 
+**Status:** implementado na `main` da `scyther-api`. As caixas das fatias não foram marcadas.
+
 **Spec:** [`2026-12-12-scyther-api-design.md`](../specs/2026-12-12-scyther-api-design.md)
 
 ## Global Constraints
@@ -24,9 +26,12 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 - Erros `{ error: { code, message } }`; vídeo de outro usuário → 404.
 - Nenhum token em URL; log de acesso sem query string nem `Authorization`.
 - Cobertura ≥ 80% (`bun test`).
-- Testes só por dois pontos de apoio: a aplicação composta (`createApp` com containers reais,
-  `Clock` injetado, `runOnce()` nos jobs) e a máquina de estados pura. Sem testes de adapter
-  isolado nem de caso de uso com fakes.
+- Código no padrão do §3 do spec: casos de uso e controllers em classes, um controller por ação,
+  presenters, rota e schema em `src/api/<módulo>/<ação>/` e dependências em `src/container.ts`. As
+  classes não importam o container.
+- Testes em dois níveis (§17 do spec): a aplicação composta (`createApp()` com containers reais,
+  `setSystemTime` para o tempo, `runOnce()` nos jobs) e unitários ao lado do código, com os fakes de
+  `test/support/fakes.ts`. A máquina de estados tem testes de tabela.
 - `contracts/` sincronizado com o `scyther-docs` (`make sync-contracts`, `make check-contracts`).
 
 ## Review Focus
@@ -47,8 +52,8 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 **Files:** `src/observability/tracing.ts`, `src/main.ts`, `src/config.ts`, `Makefile`,
 `contracts/`
 
-- [ ] SDK OTel (`sdk-trace-node` + OTLP proto, sem `@elysiajs/opentelemetry` nem `sdk-node`, que o
-      Trivy reprova) com exportador opcional (sem endpoint, não exporta) e propagador W3C.
+- [ ] SDK OTel (`@opentelemetry/sdk-trace` + OTLP proto, sem `@elysiajs/opentelemetry` nem
+      `sdk-node`, que o Trivy reprova) com exportador opcional (sem endpoint, não exporta) e propagador W3C.
 - [ ] Conferir o scan do Trivy no CI com as dependências novas.
 - [ ] Spans HTTP no Elysia; helper para injetar/extrair `traceparent` em headers arbitrários.
 - [ ] `Makefile` com `sync-contracts`/`check-contracts` (`DOCS ?= ../scyther-docs`) e cópia de
@@ -59,9 +64,10 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 ### Fatia 1: Auth
 
 **Files:** `src/domain/user/**`, `src/application/ports/{password-hasher,token-service}.ts`,
-`src/application/use-cases/auth/{register,login,get-current-user}.ts`,
+`src/application/use-cases/auth/{register,login,get-current-user}.use-case.ts`,
 `src/adapters/output/{postgres/user-repository,jwt/jose-token-service}.ts`,
-`src/adapters/input/auth/**`, `src/api/handlers/auth/**`, `src/api/middleware/auth.ts`
+`src/adapters/input/http/auth/**`, `src/api/auth/**`, `src/api/middleware/{auth,errors}.ts`,
+`src/container.ts`
 
 - [ ] Value objects `Email` (trim + lowercase) e `Password` (8 a 72).
 - [ ] `register`: 409 `EMAIL_TAKEN` em duplicata (unique violation do Postgres).
@@ -70,24 +76,25 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 - [ ] Guard Bearer que injeta `userId`; 401 sem token, token inválido ou expirado.
 - [ ] `GET /me`.
 - [ ] Formato de erro padrão num handler `onError` global.
-- [ ] `createApp(config)` e o harness de teste com containers (Postgres, RabbitMQ, Redis, S3) e
-      `Clock` injetável; testes de cadastro, login e `/me` por HTTP.
+- [ ] `createApp()` e o harness de teste com containers (Postgres, RabbitMQ, Redis, S3), que
+      preenche o ambiente antes de importar a aplicação; testes de cadastro, login e `/me` por HTTP.
 - [ ] PR `feat(api): add user registration and login`.
 
 ### Fatia 2: Criar vídeo e `complete`
 
 **Files:** `migrations/005_add_upload_id_and_reprocess_count.sql`, `src/domain/video/**`,
 `src/application/ports/{object-storage,clock}.ts`,
-`src/application/use-cases/video/{create-video,complete-upload}.ts`,
+`src/application/use-cases/video/{create-video,complete-upload}.use-case.ts`,
 `src/adapters/output/{postgres/video-repository,postgres/outbox,s3/s3-object-storage}.ts`,
-`src/adapters/input/video/**`, `src/api/handlers/video/**`
+`src/adapters/input/http/video/**`, `src/api/video/**`
 
 - [ ] Migration `005`: `videos.upload_id text`; renomear `attempts` → `reprocess_count`.
 - [ ] Entidade `Video` e máquina de estados pura (todas as transições da §8 do spec já aqui, com
       motivo de descarte), com testes de tabela.
 - [ ] `create-video`: validações da §6, multipart iniciado, URLs de parte (16 MiB, 15 min).
 - [ ] Dois clientes S3: um para as chamadas da API (`S3_ENDPOINT`) e um para o presign
-      (`S3_PUBLIC_ENDPOINT`, `localhost:9000` no compose), ambos path-style.
+      (`S3_PUBLIC_ENDPOINT`, `localhost:9000` no compose), ambos path-style quando
+      `S3_FORCE_PATH_STYLE` é `true`, como no compose.
 - [ ] `complete-upload`: idempotente em `QUEUED`+; `UPLOAD_EXPIRED`; `SIZE_MISMATCH` apaga o
       objeto e vai para `FAILED`; caminho feliz grava status, `queued_at`, `expires_at` e outbox
       com `traceparent` numa transação.
@@ -98,8 +105,9 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 
 ### Fatia 3: Outbox relay
 
-**Files:** `src/application/ports/message-publisher.ts`,
-`src/adapters/output/amqp/{connection,publisher}.ts`, `src/adapters/input/messaging/outbox-relay.ts`
+**Files:** `src/application/ports/{message-publisher,outbox}.ts`,
+`src/application/use-cases/outbox/publish-outbox.use-case.ts`,
+`src/adapters/output/amqp/amqp-message-publisher.ts`, `src/adapters/input/messaging/outbox-relay.ts`
 
 - [ ] Conexão AMQP com reconexão e canal com confirms.
 - [ ] Relay: lote com `FOR UPDATE SKIP LOCKED`, publica com propriedades do README dos contratos,
@@ -111,24 +119,25 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 
 ### Fatia 4: Inbox e máquina de estados
 
-**Files:** `src/application/use-cases/video/apply-worker-event.ts`,
-`src/adapters/input/messaging/{inbox-consumer,event-decoder}.ts`,
-`src/adapters/output/postgres/processed-events.ts`
+**Files:** `src/application/use-cases/video/apply-worker-event.use-case.ts`,
+`src/adapters/input/messaging/{amqp-consumer,inbox-handler,worker-event-decoder}.ts`,
+`src/adapters/output/postgres/video-repository.ts`
 
 - [ ] Decoder que ignora campos desconhecidos; malformado → DLQ.
 - [ ] `apply-worker-event`: `processed_events` + transição na mesma transação; descarta
       `occurredAt` < `queued_at`, transição inválida e `videoId` inexistente (log + métrica).
 - [ ] Retry com `x-api-attempt` nas filas `.retry.5s`/`.retry.30s`, depois `.dlq`; ack só depois
       do commit.
-- [ ] Teste de contrato: os `examples/` de evento passam pelo handler real.
+- [ ] Teste de contrato: os `examples/` de evento passam pelo consumidor real.
 - [ ] Integração ponta a ponta com RabbitMQ e Postgres.
 - [ ] PR `feat(api): consume worker events into the video state machine`.
 
 ### Fatia 5: Listagem, detalhe e download
 
 **Files:** `src/application/ports/progress-store.ts`,
-`src/application/use-cases/video/{list-videos,get-video,get-download-url}.ts`,
-`src/adapters/output/redis/progress-store.ts`, handlers
+`src/application/use-cases/video/{list-videos,get-video,get-video-file-url}.use-case.ts`,
+`src/adapters/output/redis/redis-progress-store.ts`, `src/adapters/input/http/video/**`,
+`src/api/video/{list-videos,get-video,download-video}/**`
 
 - [ ] `GET /videos` com keyset (`created_at`, `id`), cursor base64url, filtro por status.
 - [ ] `GET /videos/:id` com último progresso do Redis (ausente se o Redis falhar).
@@ -138,8 +147,10 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 
 ### Fatia 6: SSE
 
-**Files:** `src/application/ports/status-publisher.ts`,
-`src/adapters/output/redis/{status-publisher,subscriber}.ts`, `src/api/handlers/video/events.ts`
+**Files:** `src/application/ports/{status-publisher,video-updates}.ts`,
+`src/application/use-cases/video/follow-videos.use-case.ts`,
+`src/adapters/output/redis/{redis-status-publisher,redis-subscriber,redis-video-updates}.ts`,
+`src/adapters/input/http/sse/event-streams.ts`, `src/api/video/stream-video-events/**`
 
 - [ ] Publicar o resumo em `user:{userId}:videos` depois de toda mudança de status.
 - [ ] Conexão SSE: snapshot, assinatura dinâmica de `video:{id}:progress`, `event: status` /
@@ -151,7 +162,8 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
 ### Fatia 7: Jobs
 
 **Files:** `src/application/ports/lock-runner.ts`, `src/adapters/input/jobs/**`,
-`src/application/use-cases/video/{abandon-stale-uploads,expire-videos,requeue-stuck-videos,prune-messages}.ts`
+`src/application/use-cases/video/{abandon-stale-uploads,expire-videos,requeue-stuck-videos}.use-case.ts`,
+`src/application/use-cases/outbox/prune-messages.use-case.ts`
 
 - [ ] Agendador simples com `pg_try_advisory_lock` por job.
 - [ ] Abandonados (24 h, aborta multipart), expirados, QUEUED parado (30 min, nova linha na
