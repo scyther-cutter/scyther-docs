@@ -13,6 +13,8 @@ outbox, inbox, SSE e jobs.
 `@aws-sdk/s3-request-presigner`, `amqplib`, `RedisClient` do Bun, `jose`, `@lucas-pmelo/logger`,
 OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxfmt.
 
+**Status:** implementado na `main` da `scyther-api`. As caixas das fatias não foram marcadas.
+
 **Spec:** [`2026-12-12-scyther-api-design.md`](../specs/2026-12-12-scyther-api-design.md)
 
 ## Global Constraints
@@ -91,7 +93,8 @@ OpenTelemetry, prom-client, Ajv 2020 + `ajv-formats`, testcontainers, oxlint/oxf
       motivo de descarte), com testes de tabela.
 - [ ] `create-video`: validações da §6, multipart iniciado, URLs de parte (16 MiB, 15 min).
 - [ ] Dois clientes S3: um para as chamadas da API (`S3_ENDPOINT`) e um para o presign
-      (`S3_PUBLIC_ENDPOINT`, `localhost:9000` no compose), ambos path-style.
+      (`S3_PUBLIC_ENDPOINT`, `localhost:9000` no compose), ambos path-style quando
+      `S3_FORCE_PATH_STYLE` é `true`, como no compose.
 - [ ] `complete-upload`: idempotente em `QUEUED`+; `UPLOAD_EXPIRED`; `SIZE_MISMATCH` apaga o
       objeto e vai para `FAILED`; caminho feliz grava status, `queued_at`, `expires_at` e outbox
       com `traceparent` numa transação.

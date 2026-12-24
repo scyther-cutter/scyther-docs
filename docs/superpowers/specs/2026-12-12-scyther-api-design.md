@@ -12,8 +12,8 @@ conduz o ciclo de vida do vídeo, entrega URLs pré-assinadas para o navegador f
 S3, transforma o aceite do upload em pedido de processamento (outbox), aplica a máquina de
 estados a partir dos eventos do worker e repassa o progresso em tempo real por SSE.
 
-A fundação (migrations, `/health`, `/ready`, `/metrics`, `/docs`, config) já existe. Este
-documento fecha o que falta e as decisões tomadas no grilling de 2026-12-12.
+Este documento parte da fundação (migrations, `/health`, `/ready`, `/metrics`, `/docs`, config) e
+registra o resto da API e as decisões tomadas no grilling de 2026-12-12.
 
 ## 2. Objetivos, não-objetivos, anti-objetivos
 
@@ -131,7 +131,7 @@ inglês, `message` em pt-BR. Em toda rota com `:id`, vídeo inexistente ou de ou
 | `DELETE /videos/:id` | 204 | 409 `VIDEO_ACTIVE` |
 | `GET /videos/events` | 200 `text/event-stream` | 401 |
 
-- `POST /videos`: `filename` (1 a 255), `sizeBytes` ≤ `MAX_VIDEO_BYTES` (2 GB), `contentType`
+- `POST /videos`: `filename` (1 a 255), `sizeBytes` ≤ `MAX_VIDEO_BYTES` (2 GiB), `contentType`
   começando com `video/`, `fps` de 0.1 a 5 (padrão 1), `frameFormat` `PNG`/`JPEG` (padrão `JPEG`).
   O nome do arquivo só é guardado, nunca vira caminho.
 - `GET /videos`: paginação por keyset sobre `(created_at, id)`, cursor opaco (base64url), `limit`
@@ -142,7 +142,7 @@ inglês, `message` em pt-BR. Em toda rota com `:id`, vídeo inexistente ou de ou
 ## 7. Upload multipart
 
 - Sempre multipart, inclusive para arquivo pequeno (uma parte só), para haver um único caminho.
-- Partes de 16 MiB (2 GB → até 128 partes). `POST /videos` cria o vídeo em `PENDING_UPLOAD`,
+- Partes de 16 MiB (2 GiB → até 128 partes). `POST /videos` cria o vídeo em `PENDING_UPLOAD`,
   inicia o multipart em `uploads/{userId}/{videoId}/source`, guarda o `upload_id` e devolve todas
   as URLs de `UploadPart` (15 min).
 - O navegador envia as partes e lê o `ETag` de cada uma (o CORS do bucket já o expõe).
@@ -340,8 +340,10 @@ endpoint público.
   exchange e por `PUBLISH` de progresso, e observa a resposta, o `cmd.video.process` numa fila de
   teste e o stream SSE. Os jobs têm `runOnce()`, e o tempo é controlado com `setSystemTime` do
   `bun:test`.
-- **Unitários** (`*.test.ts` ao lado do código): casos de uso, controllers, value objects e parte dos
-  adapters, com os fakes de `test/support/fakes.ts` injetados pelo construtor.
+- **Unitários** (`*.test.ts` ao lado do código): casos de uso, controllers, value objects, middlewares,
+  configuração e parte dos adapters, com fakes no lugar das dependências. Os fakes compartilhados
+  ficam em `test/support/fakes.ts`. O teste das migrations também fica ao lado do código, mas usa um
+  Postgres real.
 - **Máquina de estados pura**: testes de tabela de status × gatilho, inclusive descartes.
 - Contrato: o `cmd.video.process` montado pela API valida contra o schema; os `examples/` dos
   eventos passam pelo consumidor real.
