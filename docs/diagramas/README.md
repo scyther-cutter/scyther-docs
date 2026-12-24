@@ -656,7 +656,7 @@ sequenceDiagram
 ## 9. Progresso em tempo real (SSE)
 
 Qualquer réplica da API atende o SSE, porque o progresso e as mudanças de status passam pelo
-Redis pub/sub.
+Redis pub/sub. O token vai no header, nunca na URL ([ADR 0008](../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md)).
 
 ![Progresso SSE](img/09-sequencia-progresso-sse.png)
 
@@ -669,21 +669,30 @@ sequenceDiagram
     participant R as Redis
     participant WK as scyther-worker
     participant MQ as RabbitMQ
+    participant DB as PostgreSQL
 
-    W->>A1: GET /videos/events?token=JWT (EventSource)
+    W->>A1: GET /videos/events (fetch, Authorization: Bearer JWT)
     A1->>A1: valida JWT → userId
-    A1->>R: SUBSCRIBE progresso e status dos vídeos do usuário
+    A1->>R: SUBSCRIBE user:{userId}:videos
+    A1-->>W: event: ready
+    W->>A1: GET /videos
+    A1->>DB: vídeos em QUEUED ou PROCESSING
+    A1->>R: SUBSCRIBE video:{id}:progress de cada um
+    A1->>R: GET video:{id}:progress
+    A1-->>W: event: progress com o último valor
     loop durante o ffmpeg
         WK->>R: PUBLISH video:{id}:progress {percent}
         R-->>A1: mensagem
-        A1-->>W: event: progress {videoId, percent}
+        A1-->>W: event: progress {videoId, percent, updatedAt}
     end
     WK->>MQ: evt.video.completed
     MQ->>A2: entrega no scyther-api.inbox
-    A2->>A2: aplica máquina de estados
-    A2->>R: PUBLISH status do vídeo
+    A2->>DB: aplica a máquina de estados
+    A2->>R: PUBLISH user:{userId}:videos
     R-->>A1: mensagem
-    A1-->>W: event: status {videoId, COMPLETED, frameCount, zipSize}
+    A1->>DB: lê o status atual do vídeo
+    A1->>R: UNSUBSCRIBE video:{id}:progress
+    A1-->>W: event: status {id, COMPLETED, frameCount, zipSizeBytes}
 ```
 
 ## 10. Falha, retry e DLQ
