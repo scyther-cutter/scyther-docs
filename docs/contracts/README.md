@@ -51,6 +51,12 @@ O RabbitMQ acrescenta `x-death` quando a mensagem passa pelas filas de retry. Ni
 
 O `attempt` do envelope pertence ao worker: conta as tentativas de **processamento** do vídeo. Um consumidor de eventos que tem retry próprio conta as próprias tentativas num header AMQP e republica o corpo intacto, mantendo o `messageId` (a chave de idempotência). Se usasse o `attempt`, um `evt.video.failed` que chega com `attempt: 3` ficaria sem nenhuma tentativa. O scyther-notification usa o header `x-notification-attempt` (ausente = 1).
 
+## Execução
+
+O `execution` do `payload` diz a que execução do vídeo a mensagem pertence: 0 no primeiro processamento, mais 1 a cada reprocessamento. A API o envia no `cmd.video.process`, e o worker o repete em todos os `evt.video.*` e o usa nas chaves de saída (ADR [0006](../adr/0006-idempotencia-por-message-id-e-chaves-deterministicas.md)). Um pedido refeito pela varredura e uma nova tentativa do worker mantêm o valor. Não confunda com o `attempt`, que conta as tentativas dentro de um pedido.
+
+O campo é opcional no schema, porque foi acrescentado sem mudar a `version`, mas os produtores atuais sempre o enviam. O worker só o omite se o pedido veio sem ele.
+
 ## Por que os eventos repetem dados do pedido
 
 `evt.video.completed` e `evt.video.failed` levam `userEmail` e `originalFilename` de novo. O notifier não tem banco nem consulta a API (ADR [0002](../adr/0002-um-repositorio-por-componente-e-dono-unico-dos-dados.md)), então tudo de que o e-mail precisa tem de estar na mensagem. O worker copia esses campos do `cmd.video.process` que recebeu.

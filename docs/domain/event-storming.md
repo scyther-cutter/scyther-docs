@@ -69,7 +69,7 @@ flowchart LR
 
 | # | Hotspot | Resolução |
 |---|---|---|
-| H1 | Um `evt.video.completed` atrasado de uma execução anterior chega depois de um reprocessamento | Resolvido no design da API (§8): evento com `occurredAt` anterior ao `queued_at` do vídeo é descartado |
+| H1 | Um `evt.video.completed` atrasado de uma execução anterior chega depois de um reprocessamento | Resolvido no design da API (§8): evento com `execution` diferente da execução atual do vídeo é descartado |
 | H2 | O mesmo e-mail enviado duas vezes | Resolvido em parte: idempotência por `messageId` em dois estados no Redis. Resta uma duplicata possível se o processo morrer entre o envio e marcar `sent`; aceita no design do notification |
 | H3 | Usuário exclui o vídeo enquanto ele processa | Resolvido no design da API: `DELETE` responde 409 `VIDEO_ACTIVE` em `QUEUED`/`PROCESSING`; evento para vídeo inexistente recebe ack e vai para o log |
 | H4 | O original expira (lifecycle do S3) enquanto o pedido espera na fila | Aceito: o worker falha com `SOURCE_NOT_FOUND`, sem retry, e o usuário é avisado. Só acontece com um vídeo na fila por dias, o que a varredura e os alertas impedem |

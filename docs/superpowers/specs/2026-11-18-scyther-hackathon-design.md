@@ -122,8 +122,8 @@ worker ── consome (prefetch = concorrência) ──
    ├─ ffprobe (valida que é vídeo, duração ≤ limite)
    ├─ ffmpeg -vf fps={fps} -progress pipe:1  → frames em disco efêmero
    │     └─ progresso (%) → Redis PUBLISH video:{id}:progress + SET last
-   ├─ miniatura → S3 outputs/{userId}/{videoId}/thumb.jpg
-   ├─ zip em streaming (io.Pipe + multipart upload) → S3 outputs/{userId}/{videoId}/frames.zip
+   ├─ miniatura → S3 outputs/{userId}/{videoId}/{execution}/thumb.jpg
+   ├─ zip em streaming (io.Pipe + multipart upload) → S3 outputs/{userId}/{videoId}/{execution}/frames.zip
    ├─ publica evt.video.completed (frameCount, zipKey, zipSize)  ── ou evt.video.failed
    └─ ack
 api consome evt.video.* → atualiza status (máquina de estados, idempotente)
@@ -183,8 +183,8 @@ Camada por camada, para documentar e demonstrar:
 4. **Fila**: quorum queue persistente; mensagens sobrevivem a reinício do broker.
 5. **Consumo**: ack manual só depois de `evt.video.completed`/`failed` publicado com confirm.
    Pod morto → mensagem volta para a fila (redelivery).
-6. **Idempotência**: chaves de saída determinísticas (`outputs/{userId}/{videoId}/...`),
-   reprocessar sobrescreve o mesmo resultado; a API registra `messageId` em
+6. **Idempotência**: chaves de saída determinísticas (`outputs/{userId}/{videoId}/{execution}/...`),
+   repetir a mesma execução sobrescreve o mesmo resultado; a API registra `messageId` em
    `processed_events` e aplica a máquina de estados.
 7. **Varredura**: job periódico na API republica vídeos em `QUEUED` há mais de 30 minutos sem
    `processing-started` (rede de segurança) e marca `ABANDONED` os uploads não concluídos.

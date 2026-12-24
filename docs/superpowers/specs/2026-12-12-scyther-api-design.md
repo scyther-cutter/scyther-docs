@@ -150,9 +150,11 @@ inglês, `message` em pt-BR. Vídeo de outro usuário responde **404**, nunca 40
 | `FAILED`, `COMPLETED` | reprocessamento antes de `expires_at` | `QUEUED` | §9 |
 | `FAILED`, `COMPLETED` | `expires_at` vencido | `EXPIRED` | varredura |
 
-- **Evento de execução anterior**: evento com `occurredAt` < `queued_at` do vídeo é descartado.
-  Isso cobre a reentrega atrasada de um `evt.video.completed` de antes de um reprocessamento.
-  Premissa: relógios do worker e da API sincronizados por NTP no mesmo cluster.
+- **Evento de outra execução**: evento com `execution` diferente do `reprocess_count` do vídeo é
+  descartado (`STALE_EVENT`), seja qual for o `occurredAt`. Isso cobre a reentrega atrasada de um
+  evento e também o pedido repetido da execução anterior que só roda depois do reprocessamento.
+  Se o `execution` bate, o `occurredAt` não é comparado, e a regra não depende dos relógios.
+- **Evento sem `execution`** (de antes de o campo existir): é descartado se `occurredAt` < `queued_at`.
 - Qualquer outra transição inválida é descartada e registrada em log (ex.: `processing-started`
   depois de `COMPLETED`).
 - Evento para um `videoId` que não existe (vídeo excluído) recebe ack e vai para o log.
@@ -164,7 +166,9 @@ inglês, `message` em pt-BR. Vídeo de outro usuário responde **404**, nunca 40
 - Aceito em `FAILED` ou `COMPLETED` com `now()` < `expires_at`; recusado (409
   `NOT_REPROCESSABLE`) em `FAILED` por `SIZE_MISMATCH`, porque o source foi apagado.
 - Numa transação: `QUEUED`, `queued_at = now()`, `reprocess_count + 1`, limpa resultado e erro,
-  nova linha na outbox (`messageId` novo, mesmas chaves de saída).
+  nova linha na outbox (`messageId` novo e `execution` igual ao novo `reprocess_count`).
+- Cada execução grava em chaves de saída próprias ([ADR 0006](../../adr/0006-idempotencia-por-message-id-e-chaves-deterministicas.md)). Os arquivos da anterior ficam no S3 até
+  o lifecycle ou a exclusão do vídeo.
 - `expires_at` não muda: continua ancorado no source.
 
 ## 10. Mensageria
@@ -232,13 +236,15 @@ acumulados:
 | Limpeza | apaga linhas da outbox publicadas e de `processed_events` com mais de N dias | 7 dias |
 
 O limiar de 30 min fica acima do pior backlog esperado na demo, para o pico do k6 não disparar
-republicação em massa. Uma duplicata eventual é inofensiva (chaves determinísticas, ADR 0006).
+republicação em massa. Uma duplicata eventual é inofensiva: ela tem o mesmo `execution`, `fps` e
+`frameFormat` do pedido original, então grava o mesmo resultado nas mesmas chaves (ADR 0006). Se só
+rodar depois de um reprocessamento, grava nas chaves da execução dela, e a API descarta os eventos (§8).
 
 - **O prazo conta da publicação do último pedido**, não da entrada em `QUEUED`. Um pedido que ainda
   está na outbox não é refeito. Sem isso, uma queda longa do RabbitMQ terminaria com todos os vídeos
   na fila pedidos em dobro.
-- **O reenvio não muda o `queued_at`**, senão os eventos do pedido original seriam descartados como de
-  execução anterior (§8). Ele atualiza o `updated_at`.
+- **O reenvio mantém o `execution` e o `queued_at`**, porque é a mesma execução: os eventos do pedido
+  original e os do refeito são aceitos (§8). Ele atualiza o `updated_at`.
 - **O multipart é abortado antes da mudança para `ABANDONED`**, para uma falha do S3 ser tentada de novo
   na rodada seguinte. Uma confirmação que perde para a varredura responde 409 `UPLOAD_EXPIRED`.
 - Cada rodada trata até 100 vídeos por job, dos mais antigos aos mais novos. A limpeza não tem limite.
@@ -254,7 +260,7 @@ Migration `005`:
 ## 14. DELETE
 
 - `QUEUED` ou `PROCESSING` → 409 `VIDEO_ACTIVE`.
-- Nos outros estados: apaga source, zip e thumb no S3 (ignora os que não existem), aborta o
+- Nos outros estados: apaga source e o zip e a thumb de cada execução no S3 (ignora os que não existem), aborta o
   multipart se estiver em `PENDING_UPLOAD` e apaga a linha (hard delete).
 
 ## 15. Configuração
