@@ -155,6 +155,8 @@ inglês, `message` em pt-BR. Vídeo de outro usuário responde **404**, nunca 40
   evento e também o pedido repetido da execução anterior que só roda depois do reprocessamento.
   Se o `execution` bate, o `occurredAt` não é comparado, e a regra não depende dos relógios.
 - **Evento sem `execution`** (de antes de o campo existir): é descartado se `occurredAt` < `queued_at`.
+  Essa regra não pega o pedido repetido que roda depois do reprocessamento, e por isso o worker que
+  repete o campo entra no ar antes da API que o envia.
 - Qualquer outra transição inválida é descartada e registrada em log (ex.: `processing-started`
   depois de `COMPLETED`).
 - Evento para um `videoId` que não existe (vídeo excluído) recebe ack e vai para o log.
@@ -236,9 +238,10 @@ acumulados:
 | Limpeza | apaga linhas da outbox publicadas e de `processed_events` com mais de N dias | 7 dias |
 
 O limiar de 30 min fica acima do pior backlog esperado na demo, para o pico do k6 não disparar
-republicação em massa. Uma duplicata eventual é inofensiva: ela tem o mesmo `execution`, `fps` e
+republicação em massa. Uma duplicata eventual não estraga o resultado: ela tem o mesmo `execution`, `fps` e
 `frameFormat` do pedido original, então grava o mesmo resultado nas mesmas chaves (ADR 0006). Se só
 rodar depois de um reprocessamento, grava nas chaves da execução dela, e a API descarta os eventos (§8).
+Resta um e-mail repetido, porque o notification só reconhece repetição pelo `messageId`.
 
 - **O prazo conta da publicação do último pedido**, não da entrada em `QUEUED`. Um pedido que ainda
   está na outbox não é refeito. Sem isso, uma queda longa do RabbitMQ terminaria com todos os vídeos

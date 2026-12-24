@@ -55,7 +55,7 @@ O `attempt` do envelope pertence ao worker: conta as tentativas de **processamen
 
 O `execution` do `payload` diz a que execução do vídeo a mensagem pertence: 0 no primeiro processamento, mais 1 a cada reprocessamento. A API o envia no `cmd.video.process`, e o worker o repete em todos os `evt.video.*` e o usa nas chaves de saída (ADR [0006](../adr/0006-idempotencia-por-message-id-e-chaves-deterministicas.md)). Um pedido refeito pela varredura e uma nova tentativa do worker mantêm o valor. Não confunda com o `attempt`, que conta as tentativas dentro de um pedido.
 
-O campo é opcional no schema, porque foi acrescentado sem mudar a `version`, mas os produtores atuais sempre o enviam. O worker só o omite se o pedido veio sem ele.
+O campo é opcional no schema, porque foi acrescentado sem mudar a `version`, mas os produtores atuais sempre o enviam. O worker só o omite se o pedido veio sem ele. Pelo mesmo motivo, `zipKey` e `thumbnailKey` aceitam a chave com e sem a pasta da execução.
 
 ## Por que os eventos repetem dados do pedido
 
