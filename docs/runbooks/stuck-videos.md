@@ -1,6 +1,6 @@
 # Vídeos presos em QUEUED ou PROCESSING
 
-> Ainda não executado. Depende da varredura da API (issue #22).
+> Ainda não executado.
 
 ## Sintoma
 
