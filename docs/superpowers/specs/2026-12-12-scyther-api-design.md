@@ -200,6 +200,9 @@ na hora do `complete`/`reprocess`. Só marca `published_at` depois do confirm.
 - Quando a assinatura passa a valer, manda `event: ready` e um snapshot com o último progresso
   (`GET video:{id}:progress`) dos vídeos ativos. Os dois se repetem na mesma conexão quando o Redis
   volta de uma queda.
+- O progresso com `updatedAt` anterior ao `queued_at` do vídeo fica fora do snapshot e do
+  `GET /videos/:id`. O worker guarda o último progresso por 1 h, e sem essa regra um vídeo
+  reprocessado (§9) apareceria com 100% ainda na fila.
 - O front consulta `GET /videos` a cada `ready`, porque não há replay por `Last-Event-ID`: o que
   mudou antes dele não chega pelo SSE.
 - Eventos com `id`; heartbeat (comentário) a cada 15 s:
