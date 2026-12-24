@@ -1,7 +1,7 @@
 # scyther-api — Design
 
 - Data: 2026-12-12
-- Status: aprovado, a implementar em `scyther-cutter/scyther-api` (a fundação já está na `main`)
+- Status: implementado na `main` de `scyther-cutter/scyther-api`
 - Design-mãe: [2026-11-18-scyther-hackathon-design.md](2026-11-18-scyther-hackathon-design.md) §5.2, §5.3, §5.5, §5.7 e §5.10
 - Plano: [2026-12-12-scyther-api.md](../plans/2026-12-12-scyther-api.md)
 
@@ -45,28 +45,45 @@ Clean Architecture no layout do Bunzina, com dois agregados (`user`, `video`):
 src/
   domain/
     user/{entities,repositories,value-objects}
-    video/{entities,repositories,state-machines,value-objects}
+    video/{entities,messages,repositories,state-machines,value-objects}
   application/
-    ports/            ObjectStorage, MessagePublisher, ProgressStore, StatusPublisher,
-                      TokenService, PasswordHasher, Clock, LockRunner
-    use-cases/{auth,video}
+    ports/            ObjectStorage, MessagePublisher, Outbox, ProgressStore, StatusPublisher,
+                      VideoUpdates, TokenService, PasswordHasher, RateLimiter, Clock, LockRunner,
+                      Counter
+    use-cases/{auth,outbox,video}   <ação>.use-case.ts
   adapters/
     input/
-      {auth,video}/   controllers + validations/ (zod)
-      messaging/      consumidor do inbox, outbox relay
-      jobs/           varreduras e limpeza
-    output/{postgres,s3,amqp,redis,jwt}
-  api/{handlers,middleware}   rotas Elysia e guard de JWT (server.ts atual)
-  database/  observability/   como na fundação
+      http/{auth,video}/   <ação>.controller.ts + presenters/
+      http/sse/            conexões SSE abertas
+      messaging/           consumidor do inbox, outbox relay
+      jobs/                varreduras e limpeza
+    output/{amqp,clock,jwt,password,postgres,redis,s3}
+  api/
+    {auth,video}/<ação>/   <ação>.route.ts + <ação>.schema.ts
+    health/  middleware/   rotas de operação; guard de JWT e formato de erro
+    server.ts              junta as rotas, as métricas e o OpenAPI
+  libs/{async,http}   database/   observability/
+  config.ts  container.ts  app.ts  main.ts  migrate.ts
 ```
 
+- **Casos de uso** são classes com `execute()` e recebem as dependências pelo construtor.
+- **Controllers** são classes, um por ação. Recebem os dados já validados, chamam o caso de uso e
+  respondem com o status HTTP. O corpo com dados sai de um **presenter**. Download e miniatura
+  dividem o `VideoFileController`, com uma instância para cada arquivo.
+- **Rotas e schemas** ficam em `src/api/<módulo>/<ação>/`. O schema (`t` do Elysia) valida a entrada
+  e a resposta e gera o OpenAPI; o controller não valida de novo. As regras do domínio, como o formato
+  do e-mail, ficam nos value objects. `<módulo>.routes.ts` junta as rotas do módulo.
+- **Dependências** são singletons em `src/container.ts`, que lê o ambiente na primeira importação. As
+  rotas e o `src/app.ts` montam controllers e casos de uso a partir delas. As classes não importam o
+  container, para os testes unitários poderem injetar fakes.
 - A máquina de estados é pura (`domain/video/state-machines`) e decide, para cada comando ou
   evento, a transição ou o descarte com motivo.
-- Consumidor, relay e jobs são adapters de entrada: chamam os mesmos casos de uso que o HTTP.
+- Consumidor, relay e jobs são adapters de entrada: chamam casos de uso, como o HTTP.
 - Bibliotecas: `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (o `Bun.S3Client` não
   pré-assina `UploadPart`), `amqplib`, `RedisClient` do Bun, `jose`, `@lucas-pmelo/logger`,
-  OpenTelemetry. Testes de contrato com Ajv 2020 + `ajv-formats` sobre `contracts/`, copiado do
-  `scyther-docs` por `make sync-contracts` e conferido por `make check-contracts`.
+  OpenTelemetry e zod (configuração e mensagens recebidas). Testes de contrato com Ajv 2020 +
+  `ajv-formats` sobre `contracts/`, copiado do `scyther-docs` por `make sync-contracts` e conferido
+  por `make check-contracts`.
 
 ## 4. Processo e concorrência
 
@@ -96,7 +113,8 @@ Um processo só faz tudo (HTTP, relay, consumidor, jobs) e roda em N réplicas (
 ## 6. Endpoints
 
 Erros sempre como `{ "error": { "code": "VIDEO_NOT_FOUND", "message": "…" } }`: `code` estável em
-inglês, `message` em pt-BR. Vídeo de outro usuário responde **404**, nunca 403.
+inglês, `message` em pt-BR. Em toda rota com `:id`, vídeo inexistente ou de outro usuário responde
+**404** `VIDEO_NOT_FOUND`, nunca 403.
 
 | Rota | Sucesso | Erros principais |
 |---|---|---|
@@ -108,7 +126,7 @@ inglês, `message` em pt-BR. Vídeo de outro usuário responde **404**, nunca 40
 | `GET /videos?limit&cursor&status` | 200 `{ items, nextCursor }` | 422 |
 | `GET /videos/:id` | 200 vídeo + último progresso | 404 |
 | `GET /videos/:id/download` | 302 URL de GET (5 min) | 409 `NOT_READY`, 410 `EXPIRED` |
-| `GET /videos/:id/thumbnail` | 302 URL de GET (5 min) | 404, 410 `EXPIRED` |
+| `GET /videos/:id/thumbnail` | 302 URL de GET (5 min) | 409 `NOT_READY`, 410 `EXPIRED` |
 | `POST /videos/:id/reprocess` | 202 vídeo | 409 `NOT_REPROCESSABLE`, 410 `EXPIRED` |
 | `DELETE /videos/:id` | 204 | 409 `VIDEO_ACTIVE` |
 | `GET /videos/events` | 200 `text/event-stream` | 401 |
@@ -268,12 +286,33 @@ Migration `005`:
 
 ## 15. Configuração
 
-Além de `DATABASE_URL` e `PORT`: `JWT_SECRET`, `JWT_TTL_SECONDS` (3600), `AMQP_URL`,
-`AMQP_PREFETCH`, `REDIS_URL`, `S3_ENDPOINT` (opcional), `S3_PUBLIC_ENDPOINT` (opcional),
-`S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`, `MAX_VIDEO_BYTES` (2 GB), `UPLOAD_PART_BYTES` (16 MiB),
-`LOGIN_LIMIT_PER_IP` (10), `LOGIN_LIMIT_PER_EMAIL` (5), `LOGIN_WINDOW_SECONDS` (900),
-`SWEEP_INTERVAL_MS` (60000), `STUCK_QUEUED_MINUTES` (30), `ABANDON_AFTER_HOURS` (24),
-`RETENTION_DAYS` (7), `OTEL_EXPORTER_OTLP_ENDPOINT` (opcional).
+| Variável | Padrão |
+|---|---|
+| `DATABASE_URL` | obrigatória |
+| `PORT` | 3000 |
+| `JWT_SECRET` | obrigatória, mínimo de 32 caracteres |
+| `JWT_TTL_SECONDS` | 3600 |
+| `AMQP_URL` | obrigatória |
+| `AMQP_PREFETCH` | 10 |
+| `AMQP_PUBLISH_TIMEOUT_MS` | 5000 |
+| `OUTBOX_POLL_INTERVAL_MS` | 1000 |
+| `REDIS_URL` | obrigatória |
+| `S3_BUCKET` | obrigatória |
+| `S3_REGION` | `us-east-1` |
+| `S3_ENDPOINT` | opcional; sem ele, a AWS |
+| `S3_PUBLIC_ENDPOINT` | opcional; sem ele, o `S3_ENDPOINT` |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | opcionais, sempre definidas juntas; sem elas, as credenciais padrão do SDK |
+| `S3_FORCE_PATH_STYLE` | `false` |
+| `MAX_VIDEO_BYTES` | 2147483648 (2 GiB) |
+| `UPLOAD_PART_BYTES` | 16777216 (16 MiB), mínimo de 5 MiB |
+| `LOGIN_LIMIT_PER_IP` | 10 |
+| `LOGIN_LIMIT_PER_EMAIL` | 5 |
+| `LOGIN_WINDOW_SECONDS` | 900 |
+| `SWEEP_INTERVAL_MS` | 60000 |
+| `STUCK_QUEUED_MINUTES` | 30 |
+| `ABANDON_AFTER_HOURS` | 24 |
+| `RETENTION_DAYS` | 7 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | opcional; sem ele, os spans não são exportados |
 
 O `S3_PUBLIC_ENDPOINT` existe porque a URL pré-assinada é assinada com o host: no compose a API
 fala com `s3:9000`, mas o navegador precisa de uma URL assinada para `localhost:9000` (o RustFS só
@@ -285,28 +324,28 @@ endpoint público.
 - OTel desde a primeira fatia: SDK, propagação W3C no HTTP e no AMQP (`traceparent` na outbox e
   lido no consumidor).
 - Sem `@elysiajs/opentelemetry`: ele traz o `@opentelemetry/sdk-node` 0.200, que o Trivy reprova.
-  A instrumentação HTTP é feita com `sdk-trace-node` + exportador OTLP diretamente, como no
-  notification.
+  A instrumentação HTTP é feita com `@opentelemetry/sdk-trace` + exportador OTLP diretamente, como
+  no notification.
 - Métricas de negócio, adicionadas na fatia em que surgem: vídeos solicitados, concluídos e
-  falhos; linhas pendentes na outbox; eventos descartados por motivo; conexões SSE abertas.
+  falhos; linhas pendentes na outbox e idade do pedido mais antigo entre elas; eventos descartados
+  por motivo; conexões SSE abertas.
 - Log de acesso nunca grava query string nem header `Authorization`.
 
 ## 17. Testes
 
-Dois pontos de apoio, e só eles:
-
-- **Aplicação composta**: `createApp(config)` monta HTTP, relay, consumidor e jobs contra
-  Postgres, RabbitMQ, Redis e S3 compatível reais (testcontainers). O teste entra por HTTP
-  (`handle`), por evento publicado na exchange e por `PUBLISH` de progresso, e observa a resposta,
-  o `cmd.video.process` numa fila de teste e o stream SSE. Os jobs têm `runOnce()`, e o tempo vem
-  de um `Clock` injetado.
+- **Aplicação composta** (`test/`): `createApp()` monta HTTP, relay, consumidor e jobs contra
+  Postgres, RabbitMQ, Redis e S3 compatível reais (testcontainers). Ela não recebe a configuração: o
+  harness de `test/support/` preenche o ambiente e só então importa a aplicação, porque o container
+  lê a configuração ao ser importado (§3). O teste entra por HTTP (`handle`), por evento publicado na
+  exchange e por `PUBLISH` de progresso, e observa a resposta, o `cmd.video.process` numa fila de
+  teste e o stream SSE. Os jobs têm `runOnce()`, e o tempo é controlado com `setSystemTime` do
+  `bun:test`.
+- **Unitários** (`*.test.ts` ao lado do código): casos de uso, controllers, value objects e parte dos
+  adapters, com os fakes de `test/support/fakes.ts` injetados pelo construtor.
 - **Máquina de estados pura**: testes de tabela de status × gatilho, inclusive descartes.
-
-Não há testes separados de adapters nem de casos de uso com fakes: a aplicação composta cobre os
-dois sem prender o teste à implementação.
 - Contrato: o `cmd.video.process` montado pela API valida contra o schema; os `examples/` dos
-  eventos passam pelo handler real.
-- Gate de cobertura de 80%.
+  eventos passam pelo consumidor real.
+- Gate de cobertura de 80% (`bun test`).
 
 ## 18. Fatias
 
