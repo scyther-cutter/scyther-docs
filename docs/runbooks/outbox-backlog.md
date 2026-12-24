@@ -1,7 +1,6 @@
 # Outbox pendente
 
-> Ainda não executado. O alerta só dispara quando a API expuser a métrica
-> `scyther_api_outbox_oldest_pending_seconds` (issue #31). Até lá, comece pela consulta do passo 1.
+> Ainda não executado.
 
 ## Sintoma
 
