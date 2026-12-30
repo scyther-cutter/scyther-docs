@@ -221,6 +221,7 @@ Endpoints:
 | `POST /auth/logout` | Apaga o cookie de sessão |
 | `GET /me` | Usuário atual |
 | `POST /videos` | Cria vídeo, recebe `filename`, `sizeBytes`, `contentType`, `fps`, `frameFormat`; devolve `videoId` + dados de upload multipart pré-assinado |
+| `POST /videos/:id/parts` | Renova as URLs pré-assinadas das partes pedidas |
 | `POST /videos/:id/complete` | Conclui o multipart, valida o objeto, enfileira |
 | `GET /videos` | Lista paginada do usuário, filtro por status |
 | `GET /videos/:id` | Detalhe + último progresso (Redis) |
