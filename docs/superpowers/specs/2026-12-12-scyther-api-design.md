@@ -54,13 +54,14 @@ src/
   adapters/
     input/
       http/{auth,video}/   <ação>.controller.ts + presenters/
+      http/auth/           também o cookie de sessão (session-cookie.ts)
       http/sse/            conexões SSE abertas
       messaging/           consumidor do inbox, outbox relay
       jobs/                varreduras e limpeza
     output/{amqp,clock,jwt,password,postgres,redis,s3}
   api/
     {auth,video}/<ação>/   <ação>.route.ts + <ação>.schema.ts
-    health/  middleware/   rotas de operação; guard de JWT e formato de erro
+    health/  middleware/   rotas de operação; guard de Bearer ou cookie e formato de erro
     server.ts              junta as rotas, as métricas e o OpenAPI
   libs/{async,http}   database/   observability/
   config.ts  container.ts  app.ts  main.ts  migrate.ts
@@ -103,9 +104,14 @@ Um processo só faz tudo (HTTP, relay, consumidor, jobs) e roda em N réplicas (
 - `POST /auth/login`: devolve JWT HS256 (`sub` = `userId`, expiração 1 h, sem refresh). Credencial
   errada → 401 `INVALID_CREDENTIALS`, a mesma resposta para e-mail inexistente e senha errada; com
   e-mail inexistente a API verifica contra um hash fictício para não revelar a diferença pelo tempo.
-- **Bearer em todas as rotas, inclusive o SSE.** O front consome o SSE com `fetch` (por exemplo
-  `@microsoft/fetch-event-source`) em vez do `EventSource`, para mandar o header
-  `Authorization`. Nenhum token vai em URL (ADRs 0008 e 0010).
+- **Cookie de sessão.** O login também grava o JWT em `scyther_session`: `HttpOnly`,
+  `SameSite=Strict`, `Path=/`, `Max-Age` igual a `JWT_TTL_SECONDS` e `Secure` conforme
+  `COOKIE_SECURE`. `POST /auth/logout` apaga o cookie, com ou sem sessão válida, e não revoga o JWT.
+- **Bearer ou cookie em todas as rotas protegidas, inclusive o SSE.** O navegador usa o cookie, que o
+  `EventSource` envia sozinho; o k6 e os testes usam o header. Se o header `Authorization` veio, só
+  ele vale: um Bearer inválido responde 401 mesmo com cookie válido. Nenhum token vai em URL (ADRs
+  [0008](../../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md) e
+  [0010](../../adr/0010-autenticacao-dentro-da-api.md)).
 - Rate limit do login (Redis, janela fixa `INCR` + `EXPIRE`): 10 tentativas por IP e 5 por
   e-mail a cada 15 min; estourou → 429 com `Retry-After`. Login bem-sucedido zera o contador do
   e-mail. IP pelo `X-Forwarded-For`, confiando só no salto do ingress.
@@ -119,7 +125,8 @@ inglês, `message` em pt-BR. Em toda rota com `:id`, vídeo inexistente ou de ou
 | Rota | Sucesso | Erros principais |
 |---|---|---|
 | `POST /auth/register` | 201 usuário | 409 `EMAIL_TAKEN`, 422 validação |
-| `POST /auth/login` | 200 `{ token, expiresAt }` | 401 `INVALID_CREDENTIALS`, 429 `TOO_MANY_ATTEMPTS` |
+| `POST /auth/login` | 200 `{ token, expiresAt }` + cookie `scyther_session` | 401 `INVALID_CREDENTIALS`, 429 `TOO_MANY_ATTEMPTS` |
+| `POST /auth/logout` | 204, cookie apagado | — |
 | `GET /me` | 200 usuário | 401 |
 | `POST /videos` | 201 `{ video, upload: { partSize, parts: [{ partNumber, url }] } }` | 413 `TOO_LARGE`, 422 |
 | `POST /videos/:id/complete` | 200 vídeo | 409 `UPLOAD_EXPIRED`, 422 `SIZE_MISMATCH` |
@@ -209,7 +216,7 @@ na hora do `complete`/`reprocess`. Só marca `published_at` depois do confirm.
 
 ## 11. SSE
 
-`GET /videos/events`:
+`GET /videos/events`, com o cookie de sessão ou o Bearer (§5), conferidos só na abertura:
 
 - Ao mudar um status, o consumidor (ou caso de uso) publica o resumo do vídeo em
   `user:{userId}:videos` no Redis. Esse canal é interno da API, fora dos contratos do worker.
@@ -292,6 +299,7 @@ Migration `005`:
 | `PORT` | 3000 |
 | `JWT_SECRET` | obrigatória, mínimo de 32 caracteres |
 | `JWT_TTL_SECONDS` | 3600 |
+| `COOKIE_SECURE` | `true`; `false` quando o endereço é HTTP |
 | `AMQP_URL` | obrigatória |
 | `AMQP_PREFETCH` | 10 |
 | `AMQP_PUBLISH_TIMEOUT_MS` | 5000 |
@@ -329,7 +337,7 @@ endpoint público.
 - Métricas de negócio, adicionadas na fatia em que surgem: vídeos solicitados, concluídos e
   falhos; linhas pendentes na outbox e idade do pedido mais antigo entre elas; eventos descartados
   por motivo; conexões SSE abertas.
-- Log de acesso nunca grava query string nem header `Authorization`.
+- Log de acesso nunca grava query string, header `Authorization` nem cookies.
 
 ## 17. Testes
 
