@@ -14,6 +14,7 @@ O vídeo nunca passa pela API. Em `POST /videos`, a API devolve URLs pré-assina
 
 - O bucket precisa de CORS liberado só para a origem do front.
 - URLs curtas: 15 min para upload e 5 min para download. As chaves incluem o `userId`.
+- Um envio que passa de 15 min, ou que ficou sem rede, pede URLs novas só para as partes que faltam, em `POST /videos/:id/parts`. O multipart é o mesmo, e as partes já enviadas não são repetidas. A renovação vale enquanto o vídeo está em `PENDING_UPLOAD`.
 - Uploads que nunca chamam `complete` deixam o vídeo em `PENDING_UPLOAD`. Um job da API marca `ABANDONED` depois de 24 h, e um lifecycle do S3 aborta multipart incompleto em 1 dia.
 - Como a API não vê os bytes, a validação real do arquivo é feita pelo worker (ffprobe).
 

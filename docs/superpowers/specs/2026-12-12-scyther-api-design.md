@@ -129,6 +129,7 @@ inglês, `message` em pt-BR. Em toda rota com `:id`, vídeo inexistente ou de ou
 | `POST /auth/logout` | 204, cookie apagado | — |
 | `GET /me` | 200 usuário | 401 |
 | `POST /videos` | 201 `{ video, upload: { partSize, parts: [{ partNumber, url }] } }` | 413 `TOO_LARGE`, 422 |
+| `POST /videos/:id/parts` | 200 `{ partSize, parts: [{ partNumber, url }] }` | 409 `UPLOAD_EXPIRED`, 422 |
 | `POST /videos/:id/complete` | 200 vídeo | 409 `UPLOAD_EXPIRED`, 422 `SIZE_MISMATCH` |
 | `GET /videos?limit&cursor&status` | 200 `{ items, nextCursor }` | 422 |
 | `GET /videos/:id` | 200 vídeo + último progresso | 404 |
@@ -153,6 +154,10 @@ inglês, `message` em pt-BR. Em toda rota com `:id`, vídeo inexistente ou de ou
   inicia o multipart em `uploads/{userId}/{videoId}/source`, guarda o `upload_id` e devolve todas
   as URLs de `UploadPart` (15 min).
 - O navegador envia as partes e lê o `ETag` de cada uma (o CORS do bucket já o expõe).
+- `POST /videos/:id/parts` recebe `partNumbers` e devolve URLs novas (15 min) só dessas partes, no
+  mesmo multipart. As partes já enviadas continuam valendo:
+  - vídeo fora de `PENDING_UPLOAD` → 409 `UPLOAD_EXPIRED`;
+  - lista vazia, número repetido ou além da última parte → 422 `VALIDATION_ERROR`.
 - `POST /videos/:id/complete` recebe `parts: [{ partNumber, etag }]`:
   - vídeo já em `QUEUED` ou além → 200 com o estado atual, sem nova linha na outbox;
   - `CompleteMultipartUpload` falha porque o multipart não existe mais → 409 `UPLOAD_EXPIRED`
