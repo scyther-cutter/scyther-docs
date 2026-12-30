@@ -4,6 +4,16 @@ Sistema que recebe vídeos de usuários, extrai frames e entrega um `.zip` com e
 
 ## Linguagem
 
+### Envio
+
+**Envio em andamento**:
+Vídeo em `PENDING_UPLOAD` cujo arquivo esta aba do navegador está transmitindo. Continua em andamento quando a transmissão pausa por falta de rede.
+_Evitar_: upload ativo
+
+**Envio interrompido**:
+Vídeo em `PENDING_UPLOAD` cujo arquivo esta aba não está transmitindo, porque a página foi fechada ou recarregada, ou porque o envio corre em outra aba. Sem confirmação em 24 horas, o vídeo passa a `ABANDONED`.
+_Evitar_: envio pausado, envio abandonado, falha
+
 ### Processamento
 
 **Execução**:
