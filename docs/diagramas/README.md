@@ -656,7 +656,8 @@ sequenceDiagram
 ## 9. Progresso em tempo real (SSE)
 
 Qualquer réplica da API atende o SSE, porque o progresso e as mudanças de status passam pelo
-Redis pub/sub. O token vai no header, nunca na URL ([ADR 0008](../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md)).
+Redis pub/sub. O `EventSource` envia o cookie de sessão ([ADR 0010](../adr/0010-autenticacao-dentro-da-api.md)), e
+o token nunca vai na URL ([ADR 0008](../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md)).
 
 ![Progresso SSE](img/09-sequencia-progresso-sse.png)
 
@@ -671,7 +672,7 @@ sequenceDiagram
     participant MQ as RabbitMQ
     participant DB as PostgreSQL
 
-    W->>A1: GET /videos/events (fetch, Authorization: Bearer JWT)
+    W->>A1: GET /videos/events (EventSource, cookie scyther_session)
     A1->>A1: valida JWT → userId
     A1->>R: SUBSCRIBE user:{userId}:videos
     A1-->>W: event: ready

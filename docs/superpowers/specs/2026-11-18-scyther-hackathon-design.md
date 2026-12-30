@@ -217,7 +217,8 @@ Endpoints:
 | Método e rota | Descrição |
 |---|---|
 | `POST /auth/register` | Cria usuário (nome, e-mail, senha) |
-| `POST /auth/login` | Devolve JWT; rate limit por IP/e-mail no Redis |
+| `POST /auth/login` | Devolve JWT e grava o cookie de sessão; rate limit por IP/e-mail no Redis |
+| `POST /auth/logout` | Apaga o cookie de sessão |
 | `GET /me` | Usuário atual |
 | `POST /videos` | Cria vídeo, recebe `filename`, `sizeBytes`, `contentType`, `fps`, `frameFormat`; devolve `videoId` + dados de upload multipart pré-assinado |
 | `POST /videos/:id/complete` | Conclui o multipart, valida o objeto, enfileira |
