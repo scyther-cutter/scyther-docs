@@ -27,7 +27,7 @@ flowchart LR
 
     smtp["Servidor SMTP"]
 
-    browser -- "HTTPS: JWT no header" --> ingress --> api
+    browser -- "JWT em cookie HttpOnly" --> ingress --> api
     browser -- "PUT/GET por URL pré-assinada" --> s3
     api -- "SQL (só a API)" --> rds
     api -- "presign, HEAD, multipart" --> s3
@@ -58,7 +58,9 @@ Fronteiras:
 |---|---|---|---|---|---|
 | **S**poofing | API | Usar a conta de outro usuário adivinhando a senha (força bruta) | Rate limit do login no Redis: 10 tentativas por IP e 5 por e-mail a cada 15 min; resposta igual para e-mail inexistente e senha errada, com hash fictício para não vazar pelo tempo | Design da API §5, [ADR 0010](../adr/0010-autenticacao-dentro-da-api.md) | Ataque distribuído por muitos IPs contra muitos e-mails; aceito (sem WAF no Academy) |
 | Spoofing | API | Forjar ou reutilizar um JWT | HS256 com segredo de 32+ caracteres em Secret do Kubernetes; expiração de 1 h | ADR 0010, `secrets.jwtSecret` do chart | Token roubado vale até expirar (sem revogação; não-objetivo do design) |
-| Spoofing | SSE | Token vazar em log, histórico ou proxy por ir na query string | O front usa `fetch` com header `Authorization`, nunca token em URL; log de acesso não grava query string nem `Authorization` | Design da API §5 e §16, [ADR 0008](../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md) | — |
+| Spoofing | SSE | Token vazar em log, histórico ou proxy por ir na query string | O `EventSource` usa o cookie de sessão, nunca token em URL; log de acesso não grava query string nem `Authorization` | Design da API §5 e §16, [ADR 0008](../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md) | — |
+| Spoofing | Navegador | Outro site disparar ações com a sessão do usuário (CSRF) | Cookie `SameSite=Strict`; front e API na mesma origem | [ADR 0010](../adr/0010-autenticacao-dentro-da-api.md) | — |
+| Spoofing | Navegador | Roubar o token por XSS | Cookie `HttpOnly`, que o JavaScript não lê | ADR 0010 | Um XSS ainda age com a sessão enquanto a página está aberta |
 | Spoofing | RabbitMQ | Mensagem forjada na fila por quem não é um serviço do Scyther | Usuário e senha no broker (sem `guest`); broker só acessível dentro do cluster; payload validado contra o JSON Schema (chaves só no formato `uploads/{uuid}/{uuid}/source`) | `definitions.json`, [contratos](../contracts/README.md), [ADR 0015](../adr/0015-trust-the-cluster-internal-network.md) | Um serviço comprometido dentro do cluster consegue publicar; aceito na ADR 0015 |
 | **T**ampering | S3 | Enviar um arquivo para a chave de outro usuário | A URL pré-assinada é gerada pela API para `uploads/{userId}/{videoId}/source` do dono, vale 15 min e só para `UploadPart` daquele multipart | [ADR 0003](../adr/0003-upload-e-download-direto-no-s3-por-url-pre-assinada.md) | Reuso da URL dentro dos 15 min pelo próprio dono (sobrescreve o próprio vídeo; sem impacto em terceiros) |
 | Tampering | S3 | Declarar um tamanho e enviar outro | `complete` faz `HEAD` e compara com `sizeBytes`; divergência → `FAILED` com `SIZE_MISMATCH` e o objeto é apagado | Design da API §7 | — |
@@ -67,6 +69,7 @@ Fronteiras:
 | **R**epudiation | API | Usuário nega ter enviado ou apagado um vídeo | `created_at`, `queued_at`, `completed_at` por vídeo; logs JSON com `userId`, `videoId` e `traceId` no Loki | Design §5.10 e §5.12 | Logs com retenção de 3 dias (custo do Academy); aceito |
 | **I**nformation disclosure | API | Ver ou baixar vídeo de outro usuário mudando o id (IDOR) | Toda consulta filtra pelo `user_id` do token; vídeo de outro usuário responde 404, nunca 403 | Design da API §6 | — |
 | Information disclosure | S3 | Bucket público ou link de download que vaza | Bucket privado; download por 302 para URL pré-assinada de 5 min depois de checar o dono; CORS só para a origem do front | ADR 0003, `local/s3/cors.json` | Quem recebe o link tem 5 min para usá-lo; aceito |
+| Information disclosure | Internet → ingress | Senha e cookie capturados na rede | Nenhuma no Academy: o endereço do NLB é HTTP. Com domínio e certificado, ligar o TLS no ingress e o `COOKIE_SECURE` | [ADR 0013](../adr/0013-implantacao-moldada-pelo-aws-academy.md), [design do front](../superpowers/specs/2026-12-29-scyther-web-design.md) §12 | Tráfego legível por quem está no caminho; aceito no ambiente de demonstração, com contas de teste |
 | Information disclosure | Segredos | Senhas e chaves no repositório ou nas imagens | Kubernetes Secrets (na AWS, criado pelo `scyther-infra` com senhas geradas e referenciado via `existingSecret`); nada em values versionado além dos padrões locais; credenciais da AWS só como secrets do GitHub; LabRole em vez de chaves no S3 | `scyther-chart` README, seção Segredos | Valores padrão do chart (`scyther`/`scyther`) usados por engano na nuvem; o `values-aws.yaml` exige `existingSecret` |
 | Information disclosure | E-mail | E-mail expõe dados além do necessário | Só o nome do arquivo, números do resultado e o link para o front (que exige login) | Design do notification | — |
 | **D**enial of service | Worker | Upload malicioso: arquivo que não é vídeo, vídeo enorme ou longo demais, vídeo que trava o ffmpeg | `ffprobe` valida antes de extrair (`INVALID_MEDIA` sem retry); limites de tamanho (2 GB) e duração (30 min); `emptyDir` com `sizeLimit`; requests/limits de CPU e memória; `-threads` do ffmpeg limitado | Design §5.6, chart `worker.workDirSizeLimit` | Não há timeout por job além do limite de duração: um vídeo válido que faça o ffmpeg girar indefinidamente ocupa um slot até o pod reiniciar. Pendente: `JOB_TIMEOUT` no worker |

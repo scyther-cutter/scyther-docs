@@ -49,7 +49,7 @@ processamento pesado e picos de carga.
    ser concluído por outro pod; retry com backoff; DLQ; idempotência.
 5. **Extras de produto**: FPS configurável, miniatura de preview, expiração automática dos
    zips, reprocessar vídeo com falha.
-6. **Trace distribuído poliglota**: um trace único atravessa web → API (Bun) → RabbitMQ →
+6. **Trace distribuído poliglota**: um trace único atravessa API (Bun) → RabbitMQ →
    worker (Go) → notifier (Bun), visível no Tempo.
 
 ### Não-objetivos
@@ -230,11 +230,11 @@ Endpoints:
 | `GET /videos/events` | SSE: progresso e mudanças de status dos vídeos do usuário |
 | `GET /health`, `/metrics` | Operação |
 
-- Validação com Zod; OpenAPI gerado pelo Elysia (Swagger em `/docs`).
+- As rotas de autenticação e de vídeos ficam sob `/api` ([design do front](2026-12-29-scyther-web-design.md) §4.1).
+- Validação com Zod; OpenAPI gerado pelo Elysia (Swagger em `/api/docs`).
 - Senhas com `Bun.password` (argon2id).
-- JWT HS256 com expiração de 1h ([ADR 0010](../../adr/0010-autenticacao-dentro-da-api.md)). O token
-  vai sempre em `Authorization: Bearer`, inclusive no SSE: o front usa `fetch`, porque o `EventSource`
-  não envia header ([ADR 0008](../../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md)).
+- JWT HS256 com expiração de 1h ([ADR 0010](../../adr/0010-autenticacao-dentro-da-api.md)). O front
+  usa um cookie `HttpOnly`, inclusive no SSE; o `Authorization: Bearer` continua aceito.
 - Toda consulta filtra por `user_id` do token (um usuário nunca vê vídeo de outro).
 
 ### 5.8 Notifier (Bun)
@@ -245,6 +245,8 @@ Endpoints:
 - Idempotência por `messageId` em Redis (SET NX com TTL), porque o notifier não tem banco.
 
 ### 5.9 Front-end (`scyther-web`)
+
+Detalhes no [design do front](2026-12-29-scyther-web-design.md).
 
 - Telas: cadastro, login, painel de vídeos.
 - Painel: área de arrastar e soltar com vários arquivos; cada arquivo mostra o progresso do
