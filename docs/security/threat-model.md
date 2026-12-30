@@ -17,6 +17,7 @@ flowchart LR
         rds[("RDS PostgreSQL")]
         subgraph cluster["Cluster EKS (rede interna)"]
             ingress["Ingress"]
+            web["scyther-web<br/>(proxy /api)"]
             api["scyther-api"]
             rabbit[["RabbitMQ"]]
             redis[("Redis")]
@@ -27,7 +28,7 @@ flowchart LR
 
     smtp["Servidor SMTP"]
 
-    browser -- "JWT em cookie HttpOnly" --> ingress --> api
+    browser -- "JWT em cookie HttpOnly" --> ingress --> web --> api
     browser -- "PUT/GET por URL pré-assinada" --> s3
     api -- "SQL (só a API)" --> rds
     api -- "presign, HEAD, multipart" --> s3

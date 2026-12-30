@@ -85,8 +85,8 @@ flowchart LR
     s3[("S3<br/>uploads/ · outputs/")]
 
     browser -->|HTTPS| ingress
-    ingress -->|/| web
-    ingress -->|REST + SSE| api
+    ingress --> web
+    web -->|"/api: REST + SSE"| api
     browser -->|"PUT/GET por URL pré-assinada"| s3
 
     api -->|SQL| pg
@@ -131,7 +131,7 @@ flowchart TB
                 rds[("RDS PostgreSQL")]
                 subgraph eks["EKS · node group 2–4 nós · Cluster Autoscaler"]
                     subgraph ns_app["namespace scyther"]
-                        p_web["web ×1"]
+                        p_web["web ×2"]
                         p_api["api ×2+ (HPA CPU)"]
                         p_worker["worker ×1..N (KEDA fila)<br/>emptyDir para frames"]
                         p_not["notifier (HPA CPU)"]
@@ -152,7 +152,7 @@ flowchart TB
     gh -->|docker push| ecr
     gh -->|helm upgrade| eks
     ecr -.->|pull| eks
-    user -->|HTTPS| lb --> p_web & p_api
+    user -->|HTTPS| lb --> p_web -->|"/api"| p_api
     user -->|URL pré-assinada| s3
     p_api --> rds
     p_api & p_worker --> s3

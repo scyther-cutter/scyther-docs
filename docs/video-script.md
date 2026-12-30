@@ -35,7 +35,7 @@ falhar, o mesmo roteiro roda no [plano B](runbooks/plan-b-compose.md).
 ```sh
 kubectl -n scyther port-forward svc/scyther-rabbitmq 15672:15672 &
 cd scyther-chart && docker run --rm --network host -v "$PWD/load:/load:ro" \
-  -e MODE=api -e API_URL=https://<host> -e VIDEOS=200 -e RATE=20 grafana/k6:2.4.0 run /load/peak.js
+  -e MODE=api -e API_URL=http://<host>/api -e VIDEOS=200 -e RATE=20 grafana/k6:2.4.0 run /load/peak.js
 ```
 
 - Painel "Pico: fila × workers × concluídos": a fila sobe, o KEDA adiciona workers, a fila esvazia.
