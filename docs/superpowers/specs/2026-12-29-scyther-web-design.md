@@ -12,7 +12,7 @@
 O `scyther-web` é a única interface do usuário: criar conta, entrar, enviar vídeos direto ao S3,
 acompanhar o processamento ao vivo e baixar os frames. O scaffold (React 19, Vite, TanStack Query, CI
 e imagem nginx) já está na `main`. Este documento registra o resto e as decisões do grilling de
-2026-12-29, inclusive o que muda na API e no chart.
+2026-12-29, inclusive o que é acrescentado na API e muda no chart.
 
 ## 2. Objetivos, não-objetivos, anti-objetivos
 
@@ -45,44 +45,55 @@ e imagem nginx) já está na `main`. Este documento registra o resto e as decis�
 | `/` | Painel de vídeos | Com sessão |
 | `/videos/:id` | Painel com o detalhe do vídeo aberto | Com sessão |
 
-- `/videos/:id` é o link que o e-mail do `scyther-notification` já usa. Com a API sob `/api` (§4), ele
-  passa a abrir o front.
+- `/videos/:id` é o link que o e-mail do `scyther-notification` já usa. Hoje ele cai na
+  API; com o prefixo da §4.1, passa a abrir o front.
 - Sem sessão, as rotas protegidas levam a `/login?redirect=<caminho>`, e o login volta para lá. O
   `redirect` só aceita caminho interno: começa com `/`, e não com `//` nem `/\`.
 - Vídeo inexistente ou de outra pessoa em `/videos/:id` mostra "Vídeo não encontrado" com volta ao painel.
 - Depois do cadastro, a pessoa vai para `/login` com o aviso "Conta criada".
 
-## 4. Mudanças na API e no chart
+## 4. Integração com a API
 
-### 4.1 Prefixo `/api`
+Na `scyther-api` só entram acréscimos: cookie e logout (§4.2), renovação de URLs (§4.3) e nome do arquivo
+(§4.4). Nenhuma rota existente muda de caminho. Nesta seção, as rotas são as da API; no resto do
+documento, `/api/...` é o caminho visto pelo navegador.
 
-A própria API serve autenticação, vídeos e OpenAPI sob `/api` (`/api/auth/login`, `/api/me`,
-`/api/videos`, `/api/docs`). `/health`, `/ready` e `/metrics` continuam na raiz, para as probes e o
-Prometheus. O prefixo fica na API, e não num proxy que o remove, para não repetir a mesma reescrita no
-Traefik, no Vite e no nginx.
+### 4.1 Prefixo `/api`, só no front
 
-| Onde | O que muda |
+As rotas do front e da API colidem em `/videos`. Quem resolve é o front: o navegador chama `/api/...`, e
+o servidor do `scyther-web` remove o prefixo e repassa para a API. **As rotas da `scyther-api` não mudam.**
+
+| Onde | O que faz |
 |---|---|
-| Ingress | `api.ingressPaths` passa a ser `[/api]`; o resto vai para o front |
-| Vite | O proxy de desenvolvimento encaminha só `/api` |
-| Compose, perfil `web` | O nginx recebe uma configuração do `scyther-chart` que encaminha `/api` para `api:3000`, sem buffering no SSE e com `X-Forwarded-For` |
-| k6 | `load/peak.js` usa `${API}/api/...` |
+| nginx da imagem do `scyther-web` | Repassa `/api/auth`, `/api/me` e `/api/videos` para `API_URL`, sem o prefixo. Outro caminho sob `/api` responde 404, para `/metrics` e `/ready` não ficarem públicos |
+| Vite, no desenvolvimento | O mesmo, no `server.proxy` com `rewrite` |
+| Ingress | Manda tudo para o front (`api.ingressPaths: []`). A API deixa de ser exposta direto |
+| Chart, `web` | `API_URL` com o endereço interno da API, `emptyDir` em `/etc/nginx/conf.d` (a raiz é somente leitura) e 2 réplicas, porque todo o tráfego da API passa por ele |
+| Compose, perfil `web` | `API_URL=http://api:3000` |
+
+- A configuração é um template (`/etc/nginx/templates`), que a imagem do nginx preenche com `API_URL` ao subir.
+- O nginx repassa o `X-Forwarded-For` do ingress **sem acrescentar um salto**, porque o rate limit do
+  login usa o último IP da lista. Sem o header, como no compose, manda o IP da conexão.
+- O SSE não precisa de ajuste: a API já responde `X-Accel-Buffering: no`, e o heartbeat de 15 s fica
+  abaixo do timeout de 60 s do nginx.
+- Swagger e k6 falam com a API direto (`localhost:3000`, ou `port-forward` no cluster). Para o k6 passar
+  pelo endereço público, `API_URL` termina em `/api`, sem mudar o script.
 
 ### 4.2 Sessão em cookie
 
 Decisão e alternativas na [ADR 0010](../../adr/0010-autenticacao-dentro-da-api.md).
 
-- `POST /api/auth/login` continua devolvendo `{ token, expiresAt }` e também grava `scyther_session`:
-  `HttpOnly`, `SameSite=Strict`, `Path=/api`, `Max-Age` igual a `JWT_TTL_SECONDS`. O front ignora o `token`.
+- `POST /auth/login` continua devolvendo `{ token, expiresAt }` e também grava `scyther_session`:
+  `HttpOnly`, `SameSite=Strict`, `Path=/`, `Max-Age` igual a `JWT_TTL_SECONDS`. O front ignora o `token`.
 - `COOKIE_SECURE` (padrão `true`) controla o atributo `Secure`. Fica `false` no compose e enquanto o
   endereço da AWS for HTTP.
-- `POST /api/auth/logout` responde 204 e apaga o cookie, com ou sem sessão válida.
+- `POST /auth/logout` responde 204 e apaga o cookie, com ou sem sessão válida.
 - O guard aceita `Authorization: Bearer` ou o cookie. Se o header veio, só ele vale: um Bearer
   inválido responde 401 mesmo com cookie bom.
 
 ### 4.3 Renovação das URLs de upload
 
-`POST /api/videos/:id/parts` com `{ "partNumbers": [3, 4] }` responde
+`POST /videos/:id/parts` com `{ "partNumbers": [3, 4] }` responde
 `200 { partSize, parts: [{ partNumber, url }] }`, com URLs novas de 15 min para o mesmo multipart.
 
 | Caso | Resposta |
@@ -112,8 +123,8 @@ src/
 
 - **TanStack Router** com rotas declaradas em código, **TanStack Query** para tudo que vem da API,
   **Tailwind 4** e `lucide-react`.
-- **Tipos da API**: `openapi-typescript` gera `src/api/schema.d.ts` a partir de `/api/docs/json`, e o
-  `openapi-fetch` os usa. `bun run sync-api` regenera o arquivo, que é versionado. O CI não confere se
+- **Tipos da API**: `openapi-typescript` gera `src/api/schema.d.ts` a partir do `/docs/json` da API, e o
+  `openapi-fetch` os usa com `/api` como base. `bun run sync-api` regenera o arquivo, que é versionado. O CI não confere se
   está em dia, porque precisaria da API no ar.
 - **Fontes** Sora e Inter servidas pelo app (`@fontsource-variable`), sem Google Fonts.
 - O código do protótipo é a base do visual, quebrado em componentes. `samples`, `step` e os

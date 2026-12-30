@@ -1,9 +1,9 @@
 # scyther-web Implementation Plan
 
 > **For agentic workers:** implemente fatia por fatia, test-first. Cada fatia é um branch e um PR
-> para a `main` do repositório indicado. A A1 toca dois repositórios e tem um PR em cada.
+> para a `main` do repositório indicado. A A1 e a W0 também têm um PR no `scyther-chart`.
 
-**Goal:** entregar as telas do Scyther integradas à API real, com as mudanças de API que elas exigem.
+**Goal:** entregar as telas do Scyther integradas à API real, com os acréscimos de API que elas exigem.
 
 **Spec:** [`2026-12-29-scyther-web-design.md`](../specs/2026-12-29-scyther-web-design.md)
 
@@ -20,6 +20,7 @@
   português. Nada direto na `main`.
 - Evitar comentários no código.
 - Textos da interface em pt-BR, rotas e código em inglês.
+- As rotas existentes da `scyther-api` não mudam. O prefixo `/api` é do `scyther-web` (spec §4.1).
 - Na API, seguir o padrão do §3 do design dela: classes, um controller por ação, schema por rota, fakes
   nos unitários.
 - `bun lint`, `bun fmt --check`, `bun check` e `bun test` passando, com cobertura de 80% ou mais.
@@ -29,10 +30,10 @@
 
 | Fatia | Repositório | Depende de |
 |---|---|---|
-| A1: `/api`, cookie e logout | `scyther-api`, `scyther-chart` | - |
+| A1: cookie e logout | `scyther-api`, `scyther-chart` | - |
 | A2: renovar URLs das partes | `scyther-api` | A1 |
 | A3: nome do arquivo no download | `scyther-api` | - |
-| W0: fundação | `scyther-web` | - |
+| W0: fundação e proxy `/api` | `scyther-web`, `scyther-chart` | - |
 | W1: conta e sessão | `scyther-web` | A1, W0 |
 | W2: lista e detalhe | `scyther-web` | W1 |
 | W3: envio | `scyther-web` | W2; A2 só para a renovação |
@@ -53,25 +54,21 @@ A1 e W0 a W5 são o mínimo para gravar o vídeo.
 - Upload que passa de 15 min → termina, sem repetir as partes já enviadas.
 - `PENDING_UPLOAD` depois de recarregar a página → "Envio interrompido", nunca "Enviando".
 - SSE com 502 durante um deploy → reconecta.
-- `X-Forwarded-For` no nginx do compose → o rate limit do login vê o IP do cliente, não o do nginx.
+- `X-Forwarded-For` no nginx do front → o rate limit do login vê o IP do cliente, não o do ingress nem o do nginx.
+- `/api/metrics` e `/api/ready` pelo front → 404.
 
 ---
 
-### A1: API sob `/api`, sessão em cookie e logout (#40)
+### A1: Sessão em cookie e logout (#40)
 
-- [ ] Rotas de auth, vídeos e OpenAPI sob `/api`; `/health`, `/ready` e `/metrics` na raiz.
-- [ ] Cookie `scyther_session` no login, `POST /api/auth/logout`, guard com Bearer ou cookie,
-      `COOKIE_SECURE`.
-- [ ] Chart: `ingressPaths: [/api]`, `COOKIE_SECURE` nos values e no compose, `load/peak.js`.
-- [ ] Compose: configuração de nginx do perfil `web` que encaminha `/api`.
-- [ ] Docs: design da API (§5, §6, §11, §15), README dos dois repositórios, diagrama 9 (Mermaid e PNG).
-- [ ] Os PRs da API e do chart são mesclados juntos: com só um deles, o ingress não acha a API.
-- [ ] PRs `feat(api)!: serve the api under /api with cookie sessions` e
-      `feat(chart)!: route /api to the api`.
+- [ ] Cookie `scyther_session` no login, `POST /auth/logout`, guard com Bearer ou cookie, `COOKIE_SECURE`.
+- [ ] Chart e compose: `COOKIE_SECURE`.
+- [ ] Docs: design da API (§5, §6, §11, §15), README, diagrama 9 (Mermaid e PNG).
+- [ ] PRs `feat(auth): keep the session in a cookie` e `feat(chart): configure the session cookie`.
 
 ### A2: Renovar as URLs das partes (#41)
 
-- [ ] Caso de uso, controller, rota e schema de `POST /api/videos/:id/parts` (spec §4.3).
+- [ ] Caso de uso, controller, rota e schema de `POST /videos/:id/parts` (spec §4.3).
 - [ ] Teste pela aplicação composta: a parte enviada com a URL renovada entra no `complete`.
 - [ ] Docs: ADR 0003 (consequências), design da API (§6, §7), README.
 - [ ] PR `feat(video): renew presigned part urls`.
@@ -82,14 +79,18 @@ A1 e W0 a W5 são o mínimo para gravar o vídeo.
 - [ ] Testes com acento, aspas e nome sem extensão.
 - [ ] PR `feat(video): name the zip after the video`.
 
-### W0: Fundação (#43)
+### W0: Fundação e proxy `/api` (#43)
 
 - [ ] Tailwind 4 com os tokens do Anexo A, tema claro e escuro, fontes locais.
 - [ ] Arte e logo baixados do MagicPath para `src/assets`, com crédito no README.
 - [ ] Componentes de `ui/`: botão, campo, diálogo, selo, progresso, aviso.
-- [ ] Router com as quatro rotas; proxy do Vite só com `/api`.
+- [ ] Router com as quatro rotas.
+- [ ] Proxy `/api` no Vite e no nginx da imagem, como template com `API_URL` (spec §4.1).
+- [ ] Chart: ingress só para o front, `API_URL`, `emptyDir` do `conf.d` e 2 réplicas; compose com `API_URL`;
+      READMEs e o comando do k6 no roteiro do vídeo.
 - [ ] Cliente da API, formato de erro e script `sync-api`.
-- [ ] PR `feat: add the app foundation`.
+- [ ] O PR do chart entra depois do PR do front: a imagem antiga não repassa `/api`.
+- [ ] PRs `feat: add the app foundation` e `feat(chart): route all traffic through the web app`.
 
 ### W1: Conta e sessão (#44)
 

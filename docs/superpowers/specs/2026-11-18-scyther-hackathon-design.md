@@ -230,8 +230,9 @@ Endpoints:
 | `GET /videos/events` | SSE: progresso e mudanças de status dos vídeos do usuário |
 | `GET /health`, `/metrics` | Operação |
 
-- As rotas de autenticação e de vídeos ficam sob `/api` ([design do front](2026-12-29-scyther-web-design.md) §4.1).
-- Validação com Zod; OpenAPI gerado pelo Elysia (Swagger em `/api/docs`).
+- O navegador chega à API pelo front, que repassa `/api` sem mudar as rotas dela
+  ([design do front](2026-12-29-scyther-web-design.md) §4.1).
+- Validação com Zod; OpenAPI gerado pelo Elysia (Swagger em `/docs`).
 - Senhas com `Bun.password` (argon2id).
 - JWT HS256 com expiração de 1h ([ADR 0010](../../adr/0010-autenticacao-dentro-da-api.md)). O front
   usa um cookie `HttpOnly`, inclusive no SSE; o `Authorization: Bearer` continua aceito.
@@ -253,7 +254,7 @@ Detalhes no [design do front](2026-12-29-scyther-web-design.md).
   upload (multipart, em paralelo) e depois o processamento (SSE); lista com miniatura, status,
   nº de frames, tamanho do zip, botões de download/reprocessar/excluir; escolha do FPS no
   envio.
-- Servido como estático por nginx no cluster, atrás do mesmo ingress da API.
+- Servido como estático por nginx no cluster, que também repassa `/api` para a API.
 
 ```
 ┌──────────────────────────────────────────────────────────┐

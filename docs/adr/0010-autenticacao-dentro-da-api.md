@@ -6,7 +6,7 @@ status: proposed
 
 Cadastro e login ficam na própria `scyther-api`: senha com argon2id (`Bun.password`), JWT HS256 com expiração de 1 h e sem refresh token (como na ADR 0004 da Fase 4), e rate limit de login por IP/e-mail no Redis. Na Fase 4 a autenticação era uma Lambda atrás do API Gateway. O enunciado só pede usuário e senha, e um serviço a menos libera tempo para os diferenciais.
 
-O navegador guarda o JWT num cookie `HttpOnly` e `SameSite=Strict`, gravado pelo login e apagado por `POST /api/auth/logout`. O header `Authorization: Bearer` continua aceito, para o k6 e os testes. A primeira versão desta ADR usava só o header e descartava o cookie, porque ele exigia proxy no desenvolvimento e mitigação de CSRF. Em 2026-12-29 isso mudou: a API passou a responder sob `/api`, na mesma origem do front em todos os ambientes, e o `SameSite=Strict` cobre o CSRF.
+O navegador guarda o JWT num cookie `HttpOnly` e `SameSite=Strict`, gravado pelo login e apagado por `POST /auth/logout`. O header `Authorization: Bearer` continua aceito, para o k6 e os testes. A primeira versão desta ADR usava só o header e descartava o cookie, porque ele exigia proxy no desenvolvimento e mitigação de CSRF. Em 2026-12-29 isso mudou: o servidor do front passou a repassar `/api` para a API, então os dois ficam na mesma origem em todos os ambientes, e o `SameSite=Strict` cobre o CSRF.
 
 ## Alternativas consideradas
 
