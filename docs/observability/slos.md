@@ -28,7 +28,7 @@ medidos no Learner Lab. Até lá, os SLOs abaixo usam as medições locais como 
 | Tempo do `complete` até `COMPLETED`, vídeo de referência (até 60 s, até ~30 MB) sem fila | p95 ≤ 60 s | `scyther_worker_job_duration_seconds{outcome="completed"}` (o tempo na fila aparece à parte no painel do pico) | "Tempo de processamento" (p50 e p95) |
 | Tempo para esvaziar um pico de 200 vídeos de referência | ≤ 15 min com 6 réplicas | 200 vídeos / (6 réplicas × 2 slots) × ~35 s ≈ 10 min, com margem | "Pico: fila × workers × concluídos" |
 | Sucesso do processamento de vídeos válidos | ≥ 99% | `completed / (completed + failed + exhausted + dead_letter)`, desconsiderando `INVALID_MEDIA` e `TOO_LONG` (erro do arquivo, não do sistema) | "Resultados por minuto" |
-| Disponibilidade da API | ≥ 99% durante a demo | Readiness (`/ready`) e taxa de 5xx da API | Pendente: painel entra com a API |
+| Disponibilidade da API | ≥ 99% durante a demo | Readiness (`/ready`) e taxa de 5xx da API | "API requests by status" e "API 5xx ratio" ([chart#11](https://github.com/scyther-cutter/scyther-chart/pull/11)) |
 
 ## Alertas
 
