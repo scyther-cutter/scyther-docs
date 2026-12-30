@@ -4,7 +4,7 @@
 
 ## Sintoma
 
-Alerta `ScytherOutboxPendente`: a linha mais antiga da outbox espera publicação há mais de 2 min.
+Alerta `ScytherOutboxBacklog`: a linha mais antiga da outbox espera publicação há mais de 2 min.
 Vídeos ficam em `QUEUED` sem chegar ao worker; o painel "Na fila agora" não sobe.
 
 ## Como confirmar

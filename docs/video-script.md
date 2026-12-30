@@ -8,7 +8,7 @@ falhar, o mesmo roteiro roda no [plano B](runbooks/plan-b-compose.md).
 
 - [ ] Cluster de pé, `kubectl -n scyther get pods` todo `Running`, KEDA com o `ScaledObject` pronto.
 - [ ] `load/sample.mp4` trocado por um vídeo de 1 a 2 minutos (para o pico escalar).
-- [ ] Abas abertas: front logado, Grafana no "Scyther — Operação" (últimos 15 min), painel do
+- [ ] Abas abertas: front logado, Grafana no "Scyther — Operations" (últimos 15 min), painel do
       RabbitMQ, Mailpit, Tempo, GitHub (Actions de um serviço e SonarCloud).
 - [ ] Um vídeo válido e um arquivo inválido (`.mp4` que não é vídeo) separados.
 - [ ] Ensaiado com cronômetro.
@@ -17,7 +17,7 @@ falhar, o mesmo roteiro roda no [plano B](runbooks/plan-b-compose.md).
 
 - O protótipo dos investidores e por que ele não serve: síncrono, disco local, sem usuário, tudo
   exposto. Mostrar 3 ou 4 linhas de [protótipo vs. Scyther](prototype-vs-scyther.md).
-- C4 de contêineres ([`diagramas/c4.md`](diagramas/c4.md)): web, API (Bun), worker (Go),
+- C4 de contêineres ([`diagrams/c4.md`](diagrams/c4.md)): web, API (Bun), worker (Go),
   notification (Bun), RabbitMQ, Redis, PostgreSQL, S3.
 - Fluxo principal em uma frase: upload direto no S3 → outbox → fila → worker → eventos → e-mail.
 - As decisões que sustentam "não perder nada": outbox, quorum queues com retry e DLQ, idempotência
@@ -50,7 +50,7 @@ cd scyther-chart && docker run --rm --network host -v "$PWD/load:/load:ro" \
   fila e outro pod conclui; o k6 continua fechando a conta.
 - Enviar o arquivo inválido pelo front: status "Falhou · arquivo inválido", e-mail de falha no
   Mailpit com o motivo, botão de reprocessar.
-- Mostrar a DLQ vazia e o alerta configurado (`ScytherMensagensNaDLQ`, com link para o runbook).
+- Mostrar a DLQ vazia e o alerta configurado (`ScytherMessagesInDLQ`, com link para o runbook).
 
 ## 5. Trace, CI/CD e qualidade (8:00 – 10:00)
 

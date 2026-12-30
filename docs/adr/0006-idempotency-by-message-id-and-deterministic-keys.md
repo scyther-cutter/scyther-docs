@@ -20,7 +20,7 @@ Com outbox, redelivery e retry, toda mensagem pode chegar mais de uma vez ou for
 
 - Todo envelope de mensagem leva `messageId` (UUID) e `correlationId` (= `videoId`).
 - Reprocessar um vídeo (retry do usuário ou outro FPS) gera mensagens novas com `messageId` novo e `execution` seguinte, com chaves de saída próprias. Uma nova tentativa do worker e um pedido refeito pela varredura mantêm o `execution`.
-- Os arquivos de uma execução anterior ocupam o S3 até o lifecycle apagá-los (ADR [0009](0009-expiracao-por-lifecycle-do-s3.md)) ou o vídeo ser excluído. A exclusão apaga os arquivos de todas as execuções.
+- Os arquivos de uma execução anterior ocupam o S3 até o lifecycle apagá-los (ADR [0009](0009-expiration-via-s3-lifecycle.md)) ou o vídeo ser excluído. A exclusão apaga os arquivos de todas as execuções.
 - Mensagens sem `execution`, de antes de o campo existir, usam as chaves antigas (`outputs/{userId}/{videoId}/frames.zip`, `thumb.jpg`), e a API as compara pelo `occurredAt`. Para elas, o pedido repetido que roda depois de um reprocessamento ainda pode ser aceito. Para o caso não atingir pedidos novos, publique o worker antes da API.
 
 Ver §5.3 e §5.5 do [design](../superpowers/specs/2026-11-18-scyther-hackathon-design.md).

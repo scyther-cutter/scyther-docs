@@ -2,7 +2,7 @@
 
 ## Sintoma
 
-Alerta `ScytherFilaParada`: `scyther-worker.process` tem mensagens prontas e nenhum vídeo está em
+Alerta `ScytherQueueStalled`: `scyther-worker.process` tem mensagens prontas e nenhum vídeo está em
 processamento há 5 min. No painel do pico, "prontas na fila" sobe e "workers" está em zero ou
 parado.
 

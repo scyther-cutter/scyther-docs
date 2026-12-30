@@ -1,10 +1,10 @@
 # Contratos de mensagens — Scyther
 
-Contratos das mensagens trocadas entre os serviços, em JSON Schema (draft 2020-12). Bun e Go validam contra **estes mesmos arquivos** nos testes de contrato. Não há tipos compartilhados entre as linguagens (ADR [0001](../adr/0001-worker-em-go-api-e-notifier-em-bun.md)), então este diretório é a fonte da verdade.
+Contratos das mensagens trocadas entre os serviços, em JSON Schema (draft 2020-12). Bun e Go validam contra **estes mesmos arquivos** nos testes de contrato. Não há tipos compartilhados entre as linguagens (ADR [0001](../adr/0001-worker-in-go-api-and-notifier-in-bun.md)), então este diretório é a fonte da verdade.
 
 ## Mensagens
 
-Todas passam pela exchange `scyther.events` (topic, durável). A topologia completa está no [diagrama 11](../diagramas/README.md#11-topologia-do-rabbitmq).
+Todas passam pela exchange `scyther.events` (topic, durável). A topologia completa está no [diagrama 11](../diagrams/README.md#11-topologia-do-rabbitmq).
 
 | Routing key | Schema | Produtor | Consumidores (fila) | Exemplo |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Todas passam pela exchange `scyther.events` (topic, durável). A topologia compl
 | `evt.video.completed` | [v1](evt.video.completed.v1.schema.json) | scyther-worker | scyther-api, scyther-notification (`scyther-notification.inbox`) | [json](examples/evt.video.completed.json) |
 | `evt.video.failed` | [v1](evt.video.failed.v1.schema.json) | scyther-worker | scyther-api, scyther-notification | [json](examples/evt.video.failed.json) |
 
-Fora do RabbitMQ, o progresso vai pelo Redis (ADR [0008](../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md)):
+Fora do RabbitMQ, o progresso vai pelo Redis (ADR [0008](../adr/0008-real-time-progress-via-sse-and-redis-pub-sub.md)):
 
 | Canal / chave | Schema | Produtor | Consumidor | Exemplo |
 |---|---|---|---|---|
@@ -25,7 +25,7 @@ Toda mensagem do RabbitMQ segue o [envelope](envelope.schema.json):
 
 | Campo | Significado |
 |---|---|
-| `messageId` | UUID único. Chave de idempotência (ADR [0006](../adr/0006-idempotencia-por-message-id-e-chaves-deterministicas.md)). |
+| `messageId` | UUID único. Chave de idempotência (ADR [0006](../adr/0006-idempotency-by-message-id-and-deterministic-keys.md)). |
 | `type` | A routing key. |
 | `version` | Versão do contrato do `payload`. |
 | `occurredAt` | Quando o fato aconteceu (UTC), não quando foi publicado. |
@@ -53,13 +53,13 @@ O `attempt` do envelope pertence ao worker: conta as tentativas de **processamen
 
 ## Execução
 
-O `execution` do `payload` diz a que execução do vídeo a mensagem pertence: 0 no primeiro processamento, mais 1 a cada reprocessamento. A API o envia no `cmd.video.process`, e o worker o repete em todos os `evt.video.*` e o usa nas chaves de saída (ADR [0006](../adr/0006-idempotencia-por-message-id-e-chaves-deterministicas.md)). Um pedido refeito pela varredura e uma nova tentativa do worker mantêm o valor. Não confunda com o `attempt`, que conta as tentativas dentro de um pedido.
+O `execution` do `payload` diz a que execução do vídeo a mensagem pertence: 0 no primeiro processamento, mais 1 a cada reprocessamento. A API o envia no `cmd.video.process`, e o worker o repete em todos os `evt.video.*` e o usa nas chaves de saída (ADR [0006](../adr/0006-idempotency-by-message-id-and-deterministic-keys.md)). Um pedido refeito pela varredura e uma nova tentativa do worker mantêm o valor. Não confunda com o `attempt`, que conta as tentativas dentro de um pedido.
 
 O campo é opcional no schema, porque foi acrescentado sem mudar a `version`, mas os produtores atuais sempre o enviam. O worker só o omite se o pedido veio sem ele. Pelo mesmo motivo, `zipKey` e `thumbnailKey` aceitam a chave com e sem a pasta da execução.
 
 ## Por que os eventos repetem dados do pedido
 
-`evt.video.completed` e `evt.video.failed` levam `userEmail` e `originalFilename` de novo. O notifier não tem banco nem consulta a API (ADR [0002](../adr/0002-um-repositorio-por-componente-e-dono-unico-dos-dados.md)), então tudo de que o e-mail precisa tem de estar na mensagem. O worker copia esses campos do `cmd.video.process` que recebeu.
+`evt.video.completed` e `evt.video.failed` levam `userEmail` e `originalFilename` de novo. O notifier não tem banco nem consulta a API (ADR [0002](../adr/0002-one-repository-per-component-and-single-data-owner.md)), então tudo de que o e-mail precisa tem de estar na mensagem. O worker copia esses campos do `cmd.video.process` que recebeu.
 
 ## Códigos de erro
 
@@ -74,7 +74,7 @@ O campo é opcional no schema, porque foi acrescentado sem mudar a `version`, ma
 | `FFMPEG_ERROR` | ffmpeg terminou com erro durante a extração | sim, até 3 tentativas |
 | `STORAGE_ERROR` | falha ao ler ou gravar no S3 | sim, até 3 tentativas |
 
-Um erro inesperado fora desta lista não gera `evt.video.failed`: a mensagem vai para a DLQ e dispara alerta (ADR [0005](../adr/0005-quorum-queues-com-retry-por-filas-de-espera-e-dlq.md)).
+Um erro inesperado fora desta lista não gera `evt.video.failed`: a mensagem vai para a DLQ e dispara alerta (ADR [0005](../adr/0005-quorum-queues-with-retry-via-wait-queues-and-dlq.md)).
 
 ## Regras de evolução
 

@@ -3,7 +3,7 @@
 Fecha os valores que o [design](../superpowers/specs/2026-11-18-scyther-hackathon-design.md) deixou
 em aberto (§5.5 item 7 e §5.12). As regras ficam em
 `scyther-chart/local/observability/prometheus/alerts.yml`, copiadas no `values.yaml` do chart
-(`make check` confere), e aparecem no dashboard **Scyther — Operação**.
+(`make check` confere), e aparecem no dashboard **Scyther — Operations**.
 
 ## Medições de referência
 
@@ -34,13 +34,13 @@ medidos no Learner Lab. Até lá, os SLOs abaixo usam as medições locais como 
 
 | Alerta | Expressão (resumo) | Limiar e duração | Por quê | Runbook |
 |---|---|---|---|---|
-| `ScytherMensagensNaDLQ` | `rabbitmq_queue_messages{queue=~".+\.dlq"} > 0` | qualquer mensagem, 1 min | Toda mensagem na DLQ é um vídeo ou e-mail que precisa de decisão humana | [DLQ](../runbooks/dlq.md) |
-| `ScytherTaxaDeFalhaAlta` | falhas definitivas ÷ finalizados em 10 min | > 20% por 5 min | Nos testes a taxa foi 0%. Falhas legítimas vêm de arquivos inválidos de um usuário; 20% em 10 min indica problema no sistema (S3, ffmpeg, bug) e não um arquivo ruim isolado | [DLQ](../runbooks/dlq.md) |
-| `ScytherFilaParada` | mensagens prontas em `scyther-worker.process` e nenhum `scyther_worker_jobs_in_flight > 0` | 5 min | Fila esperando sem nenhum vídeo em processamento significa worker fora ou sem consumir. Não dispara com backlog normal (workers ocupados com vídeos longos), que é trabalho do KEDA | [Fila parada](../runbooks/stalled-queue.md) |
-| `ScytherOutboxPendente` | `scyther_api_outbox_oldest_pending_seconds > 120` | 2 min | O relay publica em segundos; 2 min de atraso só acontece com RabbitMQ fora ou relay parado | [Outbox pendente](../runbooks/outbox-backlog.md) |
-| `ScytherEmailsNaoEnviados` | `increase(scyther_notification_messages_total{result="dead_letter"}[10m]) > 0` | 1 min | Um e-mail esgotou as 3 tentativas (SMTP fora) | [DLQ](../runbooks/dlq.md) |
+| `ScytherMessagesInDLQ` | `rabbitmq_queue_messages{queue=~".+\.dlq"} > 0` | qualquer mensagem, 1 min | Toda mensagem na DLQ é um vídeo ou e-mail que precisa de decisão humana | [DLQ](../runbooks/dlq.md) |
+| `ScytherHighFailureRate` | falhas definitivas ÷ finalizados em 10 min | > 20% por 5 min | Nos testes a taxa foi 0%. Falhas legítimas vêm de arquivos inválidos de um usuário; 20% em 10 min indica problema no sistema (S3, ffmpeg, bug) e não um arquivo ruim isolado | [DLQ](../runbooks/dlq.md) |
+| `ScytherQueueStalled` | mensagens prontas em `scyther-worker.process` e nenhum `scyther_worker_jobs_in_flight > 0` | 5 min | Fila esperando sem nenhum vídeo em processamento significa worker fora ou sem consumir. Não dispara com backlog normal (workers ocupados com vídeos longos), que é trabalho do KEDA | [Fila parada](../runbooks/stalled-queue.md) |
+| `ScytherOutboxBacklog` | `scyther_api_outbox_oldest_pending_seconds > 120` | 2 min | O relay publica em segundos; 2 min de atraso só acontece com RabbitMQ fora ou relay parado | [Outbox pendente](../runbooks/outbox-backlog.md) |
+| `ScytherEmailsNotSent` | `increase(scyther_notification_messages_total{result="dead_letter"}[10m]) > 0` | 1 min | Um e-mail esgotou as 3 tentativas (SMTP fora) | [DLQ](../runbooks/dlq.md) |
 
-`ScytherFilaParada` foi testado de verdade: com o worker parado e 3 pedidos na fila, a expressão
+`ScytherQueueStalled` foi testado de verdade: com o worker parado e 3 pedidos na fila, a expressão
 retornou 3; ao religar o worker, voltou a vazio. A expressão anterior ("nenhum job terminou em
 10 min") daria falso positivo com um vídeo de 30 min ocupando todos os slots.
 
