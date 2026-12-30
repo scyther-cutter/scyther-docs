@@ -236,7 +236,7 @@ Endpoints:
   ([design do front](2026-12-29-scyther-web-design.md) §4.1).
 - Validação com Zod; OpenAPI gerado pelo Elysia (Swagger em `/docs`).
 - Senhas com `Bun.password` (argon2id).
-- JWT HS256 com expiração de 1h ([ADR 0010](../../adr/0010-autenticacao-dentro-da-api.md)). O front
+- JWT HS256 com expiração de 1h ([ADR 0010](../../adr/0010-authentication-inside-the-api.md)). O front
   usa um cookie `HttpOnly`, inclusive no SSE; o `Authorization: Bearer` continua aceito.
 - Toda consulta filtra por `user_id` do token (um usuário nunca vê vídeo de outro).
 
@@ -322,7 +322,7 @@ código no chart:
   (Bun e Go).
 - Métricas de negócio: vídeos solicitados/concluídos/falhos, duração do processamento
   (histograma), frames por vídeo, profundidade das filas e DLQ, réplicas de worker.
-- Dashboard "Scyther — Operação" com o painel do pico (fila × réplicas × concluídos) usado no
+- Dashboard "Scyther — Operations" com o painel do pico (fila × réplicas × concluídos) usado no
   vídeo.
 - Alertas: DLQ > 0, taxa de falha > 20%, fila parada, outbox pendente. Limiares e justificativas
   em [`docs/observability/slos.md`](../../observability/slos.md).

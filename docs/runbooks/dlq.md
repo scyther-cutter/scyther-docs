@@ -2,8 +2,8 @@
 
 ## Sintoma
 
-Alerta `ScytherMensagensNaDLQ` (label `queue`), `ScytherTaxaDeFalhaAlta` ou
-`ScytherEmailsNaoEnviados`. Painel "Nas DLQs" maior que zero.
+Alerta `ScytherMessagesInDLQ` (label `queue`), `ScytherHighFailureRate` ou
+`ScytherEmailsNotSent`. Painel "Nas DLQs" maior que zero.
 
 ## Como confirmar
 

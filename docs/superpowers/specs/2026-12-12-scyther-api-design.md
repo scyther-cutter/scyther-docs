@@ -110,8 +110,8 @@ Um processo só faz tudo (HTTP, relay, consumidor, jobs) e roda em N réplicas (
 - **Bearer ou cookie em todas as rotas protegidas, inclusive o SSE.** O navegador usa o cookie, que o
   `EventSource` envia sozinho; o k6 e os testes usam o header. Se o header `Authorization` veio, só
   ele vale: um Bearer inválido responde 401 mesmo com cookie válido. Nenhum token vai em URL (ADRs
-  [0008](../../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md) e
-  [0010](../../adr/0010-autenticacao-dentro-da-api.md)).
+  [0008](../../adr/0008-real-time-progress-via-sse-and-redis-pub-sub.md) e
+  [0010](../../adr/0010-authentication-inside-the-api.md)).
 - Rate limit do login (Redis, janela fixa `INCR` + `EXPIRE`): 10 tentativas por IP e 5 por
   e-mail a cada 15 min; estourou → 429 com `Retry-After`. Login bem-sucedido zera o contador do
   e-mail. IP pelo `X-Forwarded-For`, confiando só no salto do ingress.
@@ -199,7 +199,7 @@ inglês, `message` em pt-BR. Em toda rota com `:id`, vídeo inexistente ou de ou
   `NOT_REPROCESSABLE`) em `FAILED` por `SIZE_MISMATCH`, porque o source foi apagado.
 - Numa transação: `QUEUED`, `queued_at = now()`, `reprocess_count + 1`, limpa resultado e erro,
   nova linha na outbox (`messageId` novo e `execution` igual ao novo `reprocess_count`).
-- Cada execução grava em chaves de saída próprias ([ADR 0006](../../adr/0006-idempotencia-por-message-id-e-chaves-deterministicas.md)). Os arquivos da anterior ficam no S3 até
+- Cada execução grava em chaves de saída próprias ([ADR 0006](../../adr/0006-idempotency-by-message-id-and-deterministic-keys.md)). Os arquivos da anterior ficam no S3 até
   o lifecycle ou a exclusão do vídeo.
 - `expires_at` não muda: continua ancorado no source.
 

@@ -1,6 +1,6 @@
 # Limites e custos do AWS Academy
 
-Complementa a [ADR 0013](../adr/0013-implantacao-moldada-pelo-aws-academy.md) com os números reais
+Complementa a [ADR 0013](../adr/0013-deployment-shaped-by-aws-academy.md) com os números reais
 do Learner Lab. **Status: a medir.** Nenhum valor abaixo foi medido ainda; cada linha traz o
 comando que mede. Ao medir, preencha a coluna, coloque a data e atualize a ADR 0013 (status e plano
 B escolhido) e os values do chart.

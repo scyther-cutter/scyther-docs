@@ -13,7 +13,7 @@ Ao concluir o upload, a API grava `status = QUEUED` e uma linha na tabela `outbo
 
 ## Consequências
 
-- A entrega é *at-least-once*: o relay pode publicar a mesma mensagem duas vezes, então os consumidores precisam ser idempotentes (ver [ADR 0006](0006-idempotencia-por-message-id-e-chaves-deterministicas.md)).
+- A entrega é *at-least-once*: o relay pode publicar a mesma mensagem duas vezes, então os consumidores precisam ser idempotentes (ver [ADR 0006](0006-idempotency-by-message-id-and-deterministic-keys.md)).
 - Um job de varredura republica vídeos parados em `QUEUED` sem `processing-started` há mais de X minutos, como rede de segurança.
 
 Ver §5.5 do [design](../superpowers/specs/2026-11-18-scyther-hackathon-design.md).

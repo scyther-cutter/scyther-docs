@@ -1,7 +1,7 @@
 # Event Storming
 
 Eventos de domínio do Scyther na linha do tempo, em dois níveis. Serve para conferir se os
-[contratos](../contracts/README.md) e a máquina de estados ([UML 7](../diagramas/README.md#7-estados-do-vídeo))
+[contratos](../contracts/README.md) e a máquina de estados ([UML 7](../diagrams/README.md#7-estados-do-vídeo))
 cobrem o processo inteiro.
 
 > **Pendente:** passar o quadro para o Miro/Excalidraw e exportar a imagem para `img/`. A fonte
@@ -131,10 +131,10 @@ flowchart LR
 
 | Política | Implementada em |
 |---|---|
-| Quando o upload é confirmado, publicar o pedido | Outbox + relay da API ([ADR 0004](../adr/0004-outbox-transacional-para-publicar-comandos.md)) |
-| Quando a falha é passageira e há tentativas, agendar nova tentativa | Consumer do worker → `.retry.5s` / `.retry.30s` ([ADR 0005](../adr/0005-quorum-queues-com-retry-por-filas-de-espera-e-dlq.md)) |
-| Quando o vídeo termina, aplicar na máquina de estados | Consumidor do `scyther-api.inbox` ([ADR 0006](../adr/0006-idempotencia-por-message-id-e-chaves-deterministicas.md)) |
-| Quando o processamento termina, notificar o usuário | `scyther-notification` ([ADR 0014](../adr/0014-e-mail-via-mailpit-com-smtp-configuravel.md)) |
+| Quando o upload é confirmado, publicar o pedido | Outbox + relay da API ([ADR 0004](../adr/0004-transactional-outbox-for-publishing-commands.md)) |
+| Quando a falha é passageira e há tentativas, agendar nova tentativa | Consumer do worker → `.retry.5s` / `.retry.30s` ([ADR 0005](../adr/0005-quorum-queues-with-retry-via-wait-queues-and-dlq.md)) |
+| Quando o vídeo termina, aplicar na máquina de estados | Consumidor do `scyther-api.inbox` ([ADR 0006](../adr/0006-idempotency-by-message-id-and-deterministic-keys.md)) |
+| Quando o processamento termina, notificar o usuário | `scyther-notification` ([ADR 0014](../adr/0014-email-via-mailpit-with-configurable-smtp.md)) |
 
 Nenhum termo novo surgiu: os nomes usados estão no [`GLOSSARY.md`](../../GLOSSARY.md) ou nos
 contratos.

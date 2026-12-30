@@ -81,7 +81,7 @@ o servidor do `scyther-web` remove o prefixo e repassa para a API. **As rotas da
 
 ### 4.2 Sessão em cookie
 
-Decisão e alternativas na [ADR 0010](../../adr/0010-autenticacao-dentro-da-api.md).
+Decisão e alternativas na [ADR 0010](../../adr/0010-authentication-inside-the-api.md).
 
 - `POST /auth/login` continua devolvendo `{ token, expiresAt }` e também grava `scyther_session`:
   `HttpOnly`, `SameSite=Strict`, `Path=/`, `Max-Age` igual a `JWT_TTL_SECONDS`. O front ignora o `token`.

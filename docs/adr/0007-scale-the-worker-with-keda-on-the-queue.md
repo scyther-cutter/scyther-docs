@@ -15,7 +15,7 @@ O worker escala com um `ScaledObject` do KEDA, usando o gatilho `rabbitmq` sobre
 
 - O sistema nunca depende de escalar para não perder nada: a fila absorve o excesso, e o escalonamento só reduz a espera.
 - `minReplicaCount: 0` é opcional fora da demo, para economizar a sessão do Academy.
-- O máximo de réplicas é limitado pela cota do Academy (ver [ADR 0013](0013-implantacao-moldada-pelo-aws-academy.md)).
+- O máximo de réplicas é limitado pela cota do Academy (ver [ADR 0013](0013-deployment-shaped-by-aws-academy.md)).
 - O `ScaledObject` é o que aparece no vídeo: fila subindo, réplicas aumentando, fila esvaziando.
 
 Ver §5.11 do [design](../superpowers/specs/2026-11-18-scyther-hackathon-design.md).

@@ -25,7 +25,7 @@ A visão em níveis (contexto, contêineres e componentes do worker) está nos [
 
 ## 1. Casos de uso
 
-![Casos de uso](img/01-casos-de-uso.png)
+![Casos de uso](img/01-use-cases.png)
 
 ```mermaid
 flowchart LR
@@ -63,14 +63,14 @@ flowchart LR
 
 ## 2. Componentes
 
-![Componentes](img/02-componentes.png)
+![Componentes](img/02-components.png)
 
 ```mermaid
 flowchart LR
     browser(["Navegador"])
 
     subgraph k8s["Cluster Kubernetes"]
-        ingress["Ingress NGINX"]
+        ingress["Traefik<br/>(Ingress)"]
         web["«component»<br/>scyther-web<br/>React + Vite (nginx)"]
         api["«component»<br/>scyther-api<br/>Bun + Elysia"]
         worker["«component»<br/>scyther-worker<br/>Go + ffmpeg"]
@@ -84,7 +84,7 @@ flowchart LR
     pg[("PostgreSQL<br/>(só a API acessa)")]
     s3[("S3<br/>uploads/ · outputs/")]
 
-    browser -->|HTTPS| ingress
+    browser -->|HTTP| ingress
     ingress --> web
     web -->|"/api: REST + SSE"| api
     browser -->|"PUT/GET por URL pré-assinada"| s3
@@ -111,7 +111,7 @@ flowchart LR
 
 ## 3. Implantação na AWS
 
-![Implantação](img/03-implantacao-aws.png)
+![Implantação](img/03-aws-deployment.png)
 
 ```mermaid
 flowchart TB
@@ -123,27 +123,29 @@ flowchart TB
         ecr[("ECR<br/>imagens dos 4 componentes")]
         s3[("S3 privado<br/>lifecycle 7 dias · CORS só do front")]
 
-        subgraph vpc["VPC"]
+        subgraph vpc["VPC · 2 AZs · sem NAT gateway"]
             subgraph pub["Subnets públicas"]
-                lb["Load Balancer do Ingress"]
-            end
-            subgraph priv["Subnets privadas"]
-                rds[("RDS PostgreSQL")]
+                lb["NLB do Traefik"]
                 subgraph eks["EKS · node group 2–4 nós · Cluster Autoscaler"]
-                    subgraph ns_app["namespace scyther"]
+                    subgraph ns_app["namespace scyther (chart umbrella)"]
                         p_web["web ×2"]
                         p_api["api ×2+ (HPA CPU)"]
                         p_worker["worker ×1..N (KEDA fila)<br/>emptyDir para frames"]
                         p_not["notifier (HPA CPU)"]
-                    end
-                    subgraph ns_infra["infra (chart umbrella)"]
                         p_rmq["RabbitMQ ×1"]
                         p_redis["Redis ×1"]
                         p_mail["Mailpit"]
-                        p_keda["KEDA"]
                         p_obs["Stack LGTM"]
                     end
+                    subgraph ns_addons["addons (Terraform)"]
+                        p_traefik["Traefik"]
+                        p_keda["KEDA"]
+                        p_ms["metrics-server"]
+                    end
                 end
+            end
+            subgraph priv["Subnets privadas"]
+                rds[("RDS PostgreSQL")]
             end
         end
     end
@@ -152,7 +154,7 @@ flowchart TB
     gh -->|docker push| ecr
     gh -->|helm upgrade| eks
     ecr -.->|pull| eks
-    user -->|HTTPS| lb --> p_web -->|"/api"| p_api
+    user -->|HTTP| lb --> p_traefik --> p_web -->|"/api"| p_api
     user -->|URL pré-assinada| s3
     p_api --> rds
     p_api & p_worker --> s3
@@ -161,7 +163,7 @@ flowchart TB
 
 ## 4. Domínio da API
 
-![Domínio da API](img/04-dominio-api.png)
+![Domínio da API](img/04-api-domain.png)
 
 ```mermaid
 classDiagram
@@ -286,7 +288,7 @@ borda e implementam as portas.
 
 ### 5a. Casos de uso → portas
 
-![Casos de uso e portas da API](img/05a-casos-de-uso-portas-api.png)
+![Casos de uso e portas da API](img/05a-api-use-cases-and-ports.png)
 
 ```mermaid
 classDiagram
@@ -346,7 +348,7 @@ classDiagram
 
 ### 5b. Portas ← adaptadores
 
-![Portas e adaptadores da API](img/05b-portas-adaptadores-api.png)
+![Portas e adaptadores da API](img/05b-api-ports-and-adapters.png)
 
 ```mermaid
 classDiagram
@@ -433,7 +435,7 @@ Hexagonal leve: `domain`, `app`, `ports`, `adapters`, `cmd/worker`. O caso de us
 eventos de negócio e devolve um `Outcome`; o `AmqpConsumer` decide o destino da mensagem
 (ack, fila de espera ou DLQ), que é detalhe do RabbitMQ e não passa por porta.
 
-![Worker Go](img/06-worker-go.png)
+![Worker Go](img/06-go-worker.png)
 
 ```mermaid
 classDiagram
@@ -561,7 +563,7 @@ classDiagram
 
 ## 7. Estados do vídeo
 
-![Estados do vídeo](img/07-estados-video.png)
+![Estados do vídeo](img/07-video-states.png)
 
 ```mermaid
 stateDiagram-v2
@@ -588,7 +590,7 @@ stateDiagram-v2
 
 ## 8. Fluxo principal
 
-![Fluxo principal](img/08-sequencia-fluxo-principal.png)
+![Fluxo principal](img/08-main-flow-sequence.png)
 
 ```mermaid
 sequenceDiagram
@@ -656,10 +658,10 @@ sequenceDiagram
 ## 9. Progresso em tempo real (SSE)
 
 Qualquer réplica da API atende o SSE, porque o progresso e as mudanças de status passam pelo
-Redis pub/sub. O `EventSource` envia o cookie de sessão ([ADR 0010](../adr/0010-autenticacao-dentro-da-api.md)), e
-o token nunca vai na URL ([ADR 0008](../adr/0008-progresso-em-tempo-real-via-sse-e-redis-pub-sub.md)).
+Redis pub/sub. O `EventSource` envia o cookie de sessão ([ADR 0010](../adr/0010-authentication-inside-the-api.md)), e
+o token nunca vai na URL ([ADR 0008](../adr/0008-real-time-progress-via-sse-and-redis-pub-sub.md)).
 
-![Progresso SSE](img/09-sequencia-progresso-sse.png)
+![Progresso SSE](img/09-sse-progress-sequence.png)
 
 ```mermaid
 sequenceDiagram
@@ -698,7 +700,7 @@ sequenceDiagram
 
 ## 10. Falha, retry e DLQ
 
-![Falha e retry](img/10-sequencia-falha-retry.png)
+![Falha e retry](img/10-failure-retry-sequence.png)
 
 ```mermaid
 sequenceDiagram
@@ -742,7 +744,7 @@ sequenceDiagram
 Todas as filas são **quorum queues** duráveis. Envelope: `messageId`, `type`, `version`,
 `occurredAt`, `correlationId` (= `videoId`), `attempt`, `payload`; header `traceparent`.
 
-![Topologia RabbitMQ](img/11-topologia-rabbitmq.png)
+![Topologia RabbitMQ](img/11-rabbitmq-topology.png)
 
 ```mermaid
 flowchart LR
@@ -786,7 +788,7 @@ flowchart LR
 
 PostgreSQL, acessado só pela `scyther-api`. As migrations são o script de criação do banco.
 
-![Modelo de dados](img/12-modelo-dados.png)
+![Modelo de dados](img/12-data-model.png)
 
 ```mermaid
 erDiagram

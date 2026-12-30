@@ -15,7 +15,7 @@ A nuvem é o AWS Academy (Learner Lab): cota limitada, sessões que expiram e ro
 ## Consequências
 
 - O RabbitMQ e o Redis no cluster não têm alta disponibilidade real. Isso é aceito e documentado como não-objetivo.
-- Escalar nós é bônus. A garantia de não perder requisição vem da fila, não da capacidade (ver [ADR 0007](0007-escalar-o-worker-com-keda-pela-fila.md)).
+- Escalar nós é bônus. A garantia de não perder requisição vem da fila, não da capacidade (ver [ADR 0007](0007-scale-the-worker-with-keda-on-the-queue.md)).
 - A observabilidade usa retenção curta para caber no cluster.
 
 Ver §3, §5.11 e §8 do [design](../superpowers/specs/2026-11-18-scyther-hackathon-design.md).

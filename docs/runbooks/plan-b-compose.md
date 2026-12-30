@@ -25,7 +25,7 @@ docker compose -f compose.full.yaml --profile api --profile web up -d --build --
 
 | O quê | Onde |
 |---|---|
-| Grafana, dashboard "Scyther — Operação" | http://localhost:3001 (`admin` / `scyther`) |
+| Grafana, dashboard "Scyther — Operations" | http://localhost:3001 (`admin` / `scyther`) |
 | RabbitMQ | http://localhost:15672 (`scyther` / `scyther`) |
 | E-mails | http://localhost:8025 |
 | Prometheus | http://localhost:9090 |
